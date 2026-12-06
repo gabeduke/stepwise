@@ -2,6 +2,8 @@
 
 A music theory adventure. You climb spiral spires where every stone is one semitone, and the only way to move is by interval: `2` is a major 2nd, `m` `3` a minor 3rd, `5` a perfect 5th, `8` an octave. The keys you learn are the theory.
 
+**Play it: https://gabeduke.github.io/stepwise/** (GitHub Pages, served from `main`.)
+
 Static site, no build step. Three.js is vendored in [`vendor/three/`](vendor/three/).
 
 ## Running it
