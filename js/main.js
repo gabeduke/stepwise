@@ -425,7 +425,11 @@ function showHelp() {
     </table>
     <p>Intervals only work once a spire has taught them. The strip at the bottom is the stair laid out flat: one cell per semitone, lowest on the left.</p>
     <h3>Sound check</h3>
-    <p>No sound? Press <b>Play a test note</b>. If the status says <i>running</i> but nothing is heard, check the device's media volume.</p>
+    <p>No sound? Press <b>Play a test note</b>. If the status says <i>running</i> but nothing is heard:</p>
+    <ul>
+      <li>Check the device's media volume.</li>
+      <li>On Android with a USB keyboard plugged in, the sound may be going to the keyboard: some keyboards also act as a USB sound card. Choose the tablet's speaker in the media output panel (in quick settings), or turn on <i>Developer options → Disable USB audio routing</i>.</li>
+    </ul>
     <pre id="sound-status" class="status"></pre>
     <div class="row"><button id="sound-test">Play a test note</button><button id="help-close" class="primary">Got it <kbd>Esc</kbd></button></div>`;
   $('help').hidden = false;
