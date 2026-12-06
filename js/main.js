@@ -10,11 +10,16 @@ import { Piano, noteLabels } from './piano.js';
 import { REGIONS, activityById, isCleared, isOpen, regionById, regionByPc } from './regions.js';
 import { Village } from './village.js';
 import { MidiNotes, listensTo } from './midi.js';
+import { Pond } from './pond.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 // ?all, or #all where a host drops query strings, unlocks every spire.
 const ALL = params.has('all') || location.hash === '#all';
+// ?scene=pond tries Find the Note as stepping stones in a 2D pond (issue #8).
+const POND = params.get('scene') === 'pond';
+const pond = POND ? new Pond(document.getElementById('pond')) : null;
+const inPond = () => !!pond && mode === 'drill' && activity?.kind === 'find';
 const STORE = 'stepwise.progress.v1';
 
 const synth = new Synth();
@@ -552,7 +557,9 @@ function chrome() {
   $('map').hidden = true;
   $('levels').hidden = true;
   document.body.classList.toggle('world-on', mode === 'world');
-  view.paused = mode === 'world';
+  document.body.classList.toggle('pond-on', inPond());
+  view.paused = mode === 'world' || inPond();
+  if (pond && !inPond()) pond.stop();
   if (mode !== 'world') village.close();
   document.body.classList.toggle('keys-on', !!region);
   document.body.classList.toggle('drill-on', mode === 'drill');
@@ -603,6 +610,10 @@ function beginDrill(a, skipIntro = false, snap = null) {
   $('palette').innerHTML = '';
   $('ruler').innerHTML = '';
   updateDrillHud();
+  if (inPond()) {
+    pond.setup(drill.total, drill.index);
+    pond.start();
+  }
   climbDrill();
   say('');
   synth.drone(null);
@@ -628,6 +639,8 @@ function restartDrill() {
   $('card').hidden = true;
   drill.reset();
   view.handle(game.reset(), game);
+  if (inPond()) pond.setup(drill.total);
+  climbDrill();
   piano.clear();
   latched.clear();
   say('');
@@ -702,7 +715,7 @@ function applyDrill(events) {
       winTimer = setTimeout(() => showRegionWin(e), 1300);
     }
   }
-  climbDrill(events.some((e) => e.type === 'win'));
+  climbDrill(events.some((e) => e.type === 'win'), events.some((e) => e.type === 'miss'));
   updateDrillHud();
   if (events.length) saveDrill();
 }
@@ -712,7 +725,11 @@ function applyDrill(events) {
 // the game, from the keynote at the bottom to the keynote at the top. In the
 // scale run it stands on the note just played, up the stair and back down.
 const STAIR = scaleOffsets('major');
-function climbDrill(won = false) {
+function climbDrill(won = false, missed = false) {
+  if (inPond()) {
+    pond.ask(drill.won ? '' : drill.targets[drill.index]?.name);
+    return pond.go(drill.index, { won, missed });
+  }
   const { index, total, targets } = drill;
   const to =
     drill.spec.kind === 'run'

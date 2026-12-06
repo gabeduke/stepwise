@@ -218,4 +218,7 @@ body:not(.keys-on) #btn-labels { display: none; }
 #world { position: fixed; inset: 0; width: 100%; height: 100%; display: none; image-rendering: pixelated; background: #0d1814; }
 body.world-on #world { display: block; }
 body.world-on #stage { visibility: hidden; }
+#pond { position: fixed; inset: 0; width: 100%; height: 100%; display: none; image-rendering: pixelated; background: #1f3b2c; }
+body.pond-on #pond { display: block; }
+body.pond-on #stage { visibility: hidden; }
 body.world-on #score, body.world-on #palette, body.world-on #cmd, body.world-on #btn-listen, body.world-on #btn-restart, body.world-on #btn-world { display: none; }
