@@ -11,6 +11,7 @@ import { REGIONS, activityById, isCleared, isOpen, regionById, regionByPc } from
 import { Village } from './village.js';
 import { MidiNotes, listensTo } from './midi.js';
 import { Pond } from './pond.js';
+import { installButton, keepSaves, registerServiceWorker } from './pwa.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -97,6 +98,7 @@ const afterWin = () => (viaDoor ? { mode: 'world', key: region.id } : { mode: 'm
 function saveProgress() {
   try {
     localStorage.setItem(STORE, JSON.stringify(progress));
+    keepSaves();
   } catch {
     /* private mode: progress lasts for this visit only */
   }
@@ -972,8 +974,9 @@ function onMidi(m) {
   if (!n) return;
   if (n.on) {
     noteOn(n.note);
-    // A MIDI note is not a click, so it cannot start the sound by itself.
-    setTimeout(() => synth.state !== 'running' && say('Click or press a key here once to start the sound.', 'bad'), 400);
+    // A MIDI note is not a tap, so it cannot start the sound by itself: until
+    // the screen has been touched once, a button asks for that, on every screen.
+    setTimeout(soundCheck, 400);
   } else {
     noteOff(n.note);
   }
@@ -1090,6 +1093,16 @@ $('btn-restart').onclick = restart;
 $('btn-levels').onclick = () => showMap();
 $('btn-world').onclick = () => village.ready.then(() => showWorld());
 $('btn-help').onclick = showHelp;
+// Browsers only start sound from a tap, click or key press on the page. Any
+// one of them anywhere does it, so a player on a MIDI keyboard needs only one.
+for (const type of ['pointerdown', 'touchend', 'keydown', 'click']) {
+  window.addEventListener(type, () => synth.state !== 'running' && synth.unlock().then(soundCheck), { capture: true });
+}
+function soundCheck() {
+  $('sound-hint').hidden = synth.state === 'running' || synth.muted;
+}
+$('sound-hint').onclick = () => synth.unlock().then(soundCheck);
+
 $('btn-sound').onclick = () => {
   synth.unlock();
   synth.setMuted(!synth.muted);
@@ -1184,4 +1197,6 @@ game = new Game(level);
 view.setLevel(level, game);
 chrome();
 buildHud();
+registerServiceWorker();
+installButton($('btn-install'));
 showTitle();

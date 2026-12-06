@@ -10,6 +10,12 @@ It began as one game, the spires: spiral stairs where every stone is one semiton
 
 Static site, no build step. Three.js is vendored in [`vendor/three/`](vendor/three/).
 
+It installs as an app (the Install button in Chrome and Edge, or Share → Add to Home Screen / Add to Dock in Safari) and plays offline once it has been opened.
+
+- **Offline play:** [`sw.js`](sw.js) fetches every file from the network first, so a deploy shows up at once, and only falls back to its saved copy offline. Its `SHELL` list names the files kept for offline play; `npm test` says if one is missing.
+- **Saved games:** they live in the browser's `localStorage`, and the game asks the browser to keep them.
+- **Icons:** `node tools/make_icons.mjs` redraws [`icons/`](icons/) from the village sprite.
+
 ## Running it
 
 ```sh

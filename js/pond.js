@@ -237,15 +237,23 @@ export class Pond {
       ctx.fillRect(Math.round(rx), Math.round(ry), S * (3 + (i % 3)), S);
     }
 
-    // The banks: grass at each end of the crossing.
-    for (const [from, to] of [[-9, -0.45], [this.total + 0.45, this.total + 9]]) {
+    // The banks: land at each end of the crossing, wide enough to stand on.
+    // The figure starts on the near bank (0) and ends on the far one (total).
+    const sand = Math.max(S * 2, Math.round(T * 0.18));
+    for (const [from, to, shore] of [[-12, 0.55, 1], [this.total - 0.55, this.total + 12, -1]]) {
       const x0 = this._x(from);
       const x1 = this._x(to);
       for (let gx = x0; gx < x1; gx += T) {
-        for (let gy = top - T; gy < bottom + T; gy += T) {
+        for (let gy = top - T; gy < canvas.height + T; gy += T) {
           ctx.drawImage(images.town, GRASS * TILE, 0, TILE, TILE, Math.round(gx), Math.round(gy), Math.min(T, x1 - gx), T);
         }
       }
+      // A sandy edge where the land meets the water, and a dark lip below it.
+      const edge = shore > 0 ? x1 : x0;
+      ctx.fillStyle = '#d9c38c';
+      ctx.fillRect(shore > 0 ? edge - sand : edge, top, sand, canvas.height - top);
+      ctx.fillStyle = '#1d4a6b';
+      ctx.fillRect(shore > 0 ? edge : edge - S, top, S, canvas.height - top);
     }
 
     // The stones, each bobbing a little.

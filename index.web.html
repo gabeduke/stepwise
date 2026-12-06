@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stepwise</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#1b2a4a">
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/" } }
@@ -14,6 +16,7 @@
 <canvas id="stage" aria-label="The spire"></canvas>
 <canvas id="world" aria-label="The village"></canvas>
 <canvas id="pond" aria-label="The pond"></canvas>
+<button id="sound-hint" hidden>🔇 Tap here once to hear the sound</button>
 
 <header id="top">
   <div id="where">
@@ -32,6 +35,7 @@
     <button id="btn-levels" title="Open the map (l)">Map</button>
     <button id="btn-sound" title="Sound on or off" aria-pressed="true">Sound on</button>
     <button id="btn-labels" title="Show note names or laptop keys on the piano (n)">Labels: notes</button>
+    <button id="btn-install" title="Install Stepwise as an app" hidden>Install</button>
     <button id="btn-midi" title="Play with a MIDI keyboard">MIDI</button>
     <button id="btn-help" title="How to play (?)">?</button>
   </nav>
