@@ -680,7 +680,7 @@ function applyDrill(events) {
       const tell =
         kind === 'find' ? `That was ${nameIn(e.midi)}.`
         : kind === 'run' ? (e.index === 0 ? `The scale starts on ${region.id}.` : `${nameIn(e.midi)} is not the next note.`)
-        : kind === 'chord' ? `Those notes are not ${drill.targets[drill.index].label}.`
+        : kind === 'chord' ? `Those notes are not ${drill.targets[e.index].label}.`
         : 'Not that one. <kbd>r</kbd> hears it again.';
       const hint = e.tries >= (kind === 'ear' ? 3 : 2);
       const back = events.some((x) => x.type === 'back') ? ' Down a step.' : '';
@@ -727,7 +727,7 @@ function climbDrill(won = false) {
     }
     events.push({ type: 'move', from, to, semis: Math.abs(to - from), signed: to - from });
   }
-  if (won) events.push({ type: 'win' });
+  if (won) events.push({ type: 'win', at: to }); // the scale run wins at the bottom
   if (events.length) view.handle(events, game);
 }
 

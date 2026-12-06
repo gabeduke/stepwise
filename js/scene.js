@@ -481,7 +481,8 @@ export class View {
         if (c) c.ringAt = now;
       } else if (e.type === 'win') {
         this.won = now;
-        this._burst(polar(this.level.goal * STEP, R_MID, this.level.goal * RISE + 1.5));
+        const at = e.at ?? this.level.goal;
+        this._burst(polar(at * STEP, R_MID, at * RISE + 1.5));
       }
     }
     this.sync(game, now);
