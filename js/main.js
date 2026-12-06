@@ -691,6 +691,7 @@ function applyDrill(events) {
       if (e.kind === 'ear') {
         // Let the right answer ring before the next question sounds.
         $('prompt-big').textContent = '✓';
+        $('prompt-sub').textContent = 'Right. Listen for the next one…';
         promptPending = true;
         promptTimer = setTimeout(() => playing && present(e), 900);
       } else present(e);
