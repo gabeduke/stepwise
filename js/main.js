@@ -27,6 +27,7 @@ let echoTimer = 0;
 let winTimer = 0;
 let sayTimer = 0;
 let promptTimer = 0;
+let gripTimer = 0; // a wrong chord grip, waiting to see if the hand settles on it
 let promptPending = false; // the ear game's next question has not sounded yet
 let mode = 'spire'; // 'spire', 'drill' for a keyboard mini-game, or 'world' for the village
 let viaDoor = false; // the game in play was entered through a village door
@@ -588,6 +589,7 @@ function beginDrill(a, skipIntro = false, snap = null) {
   clearTimeout(echoTimer);
   clearTimeout(winTimer);
   clearTimeout(promptTimer);
+  clearTimeout(gripTimer);
   promptPending = false;
   playing = false;
   view.setLevel(level, game);
@@ -621,6 +623,7 @@ function goDrill() {
 function restartDrill() {
   clearTimeout(winTimer);
   clearTimeout(promptTimer);
+  clearTimeout(gripTimer);
   promptPending = false;
   $('card').hidden = true;
   drill.reset();
@@ -705,11 +708,15 @@ function applyDrill(events) {
 
 // In a mini-game the figure climbs the key's stair as rounds are won, and
 // slips back down when one is lost: a stone of the scale for each share of
-// the game, from the keynote at the bottom to the keynote at the top.
+// the game, from the keynote at the bottom to the keynote at the top. In the
+// scale run it stands on the note just played, up the stair and back down.
 const STAIR = scaleOffsets('major');
 function climbDrill(won = false) {
-  const deg = drill.index === 0 ? 0 : Math.max(1, Math.round((drill.index * 7) / drill.total));
-  const to = level.start + STAIR[deg];
+  const { index, total, targets } = drill;
+  const to =
+    drill.spec.kind === 'run'
+      ? level.start + (index === 0 ? 0 : targets[index - 1])
+      : level.start + STAIR[index === 0 ? 0 : Math.max(1, Math.round((index * 7) / total))];
   const from = game.pos;
   const events = [];
   if (to !== from) {
@@ -865,7 +872,7 @@ function noteOn(midi) {
   if (mode === 'drill') {
     synth.note(midi, { dur: 0.9 });
     if (promptPending) return; // nothing to answer until the next question has sounded
-    return applyDrill(drill.spec.kind === 'chord' ? drill.held(allHeld()) : drill.noteOn(midi));
+    return drill.spec.kind === 'chord' ? chordHeld() : applyDrill(drill.noteOn(midi));
   }
   // On a key's spire a note means its nearest stone, so any octave and the
   // one-octave key row both work. The old spires leap to the exact note.
@@ -875,7 +882,7 @@ function noteOn(midi) {
 function noteOff(midi) {
   held.delete(midi);
   piano.setDown(midi, latched.has(midi));
-  if (mode === 'drill' && playing && drill.spec.kind === 'chord') applyDrill(drill.held(allHeld()));
+  if (mode === 'drill' && playing && drill.spec.kind === 'chord') chordHeld();
   if (mode === 'world' && playing) village.held(allHeld());
 }
 
@@ -897,7 +904,17 @@ function tapDown(midi) {
     else synth.note(midi, { dur: 0.9 });
   }
   if (chordGate) village.held(allHeld());
-  else applyDrill(drill.held(allHeld()));
+  else chordHeld();
+}
+
+// A chord game hears every change in the notes held. A wrong grip only counts
+// once the hand has stayed on it for a moment, so brushing a key on the way to
+// the chord is not a miss.
+const GRIP_SETTLE = 250;
+function chordHeld() {
+  clearTimeout(gripTimer);
+  applyDrill(drill.held(allHeld()));
+  if (drill.waiting) gripTimer = setTimeout(() => mode === 'drill' && playing && applyDrill(drill.judge()), GRIP_SETTLE);
 }
 
 function tapUp(midi) {

@@ -158,9 +158,13 @@ test('chord: held together, any inversion; one wrong grip is one miss', () => {
   assert.deepEqual(d.noteOn(60), [], 'single notes are not how chords are played');
   assert.deepEqual(d.held([60]), []);
   assert.deepEqual(d.held([60, 64]), []);
-  assert.deepEqual(types(d.held([60, 64, 69])), ['miss'], 'C E A is not C major');
+  assert.deepEqual(d.held([60, 64, 69]), [], 'a wrong grip waits to see if the hand settles');
+  assert.equal(d.waiting, true);
+  assert.deepEqual(types(d.judge()), ['miss'], 'C E A is not C major');
+  assert.deepEqual(d.judge(), [], 'judged once');
   assert.deepEqual(d.held([60, 64, 69, 72]), [], 'still the same wrong grip');
   assert.deepEqual(types(d.held([60, 64, 67, 69])), [], 'an extra wrong note is not the chord, and not a second miss');
+  assert.equal(d.waiting, false);
   assert.deepEqual(types(d.held([64, 67, 72])), ['hit', 'prompt'], 'first inversion counts');
   assert.equal(d.promptEvent().label, 'F');
   assert.deepEqual(d.held([64, 67, 72, 65]), [], 'moving off the last chord through a wrong shape is not a miss');
@@ -168,13 +172,36 @@ test('chord: held together, any inversion; one wrong grip is one miss', () => {
   assert.deepEqual(types(d.held([53, 57, 60, 65])), ['hit', 'prompt'], 'doubled notes are fine');
   assert.equal(d.promptEvent().label, 'G');
   d.held([]);
-  assert.deepEqual(types(d.held([55, 59, 60])), ['miss', 'back', 'prompt'], 'a fresh wrong grip is a miss, and F again');
+  d.held([55, 59, 60]);
+  assert.deepEqual(types(d.judge()), ['miss', 'back', 'prompt'], 'a fresh wrong grip is a miss, and F again');
   assert.equal(d.promptEvent().label, 'F');
   assert.deepEqual(d.held([55, 59]), []);
-  assert.deepEqual(types(d.held([55, 59, 61])), ['miss', 'back', 'prompt'], 'lifting a finger and trying again is a new try');
+  d.held([55, 59, 61]);
+  assert.deepEqual(types(d.judge()), ['miss', 'back', 'prompt'], 'lifting a finger and trying again is a new try');
   assert.equal(d.promptEvent().label, 'C');
   assert.equal(d.misses, 3);
   assert.equal(d.stars(), 1);
+});
+
+test('chord: brushing a wrong key on the way to the chord is not a miss', () => {
+  const d = drillOf('C:chord');
+  d.held([60, 64, 67]);
+  d.held([]);
+  assert.equal(d.promptEvent().label, 'F');
+  assert.deepEqual(d.held([65, 69]), []);
+  assert.deepEqual(d.held([65, 69, 67]), [], 'G brushed while reaching for C');
+  assert.equal(d.waiting, true);
+  assert.deepEqual(d.held([65, 69]), [], 'and let go');
+  assert.equal(d.waiting, false);
+  assert.deepEqual(d.judge(), []);
+  assert.deepEqual(types(d.held([65, 69, 72])), ['hit', 'prompt']);
+  assert.equal(d.misses, 0);
+  // A slip straight onto the right grip, without letting go first.
+  assert.deepEqual(d.held([67, 71, 74, 60]), [], 'still on the way: the F grip is being left');
+  d.held([]);
+  d.held([67, 71, 72]);
+  assert.deepEqual(types(d.held([67, 71, 74])), ['hit', 'prompt'], 'the wrong grip became the right one before it was judged');
+  assert.equal(d.misses, 0);
 });
 
 test('ear: never asks for the keynote, and can be heard again', () => {

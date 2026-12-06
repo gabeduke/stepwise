@@ -33,6 +33,7 @@ export class Drill {
     this.stepMisses = 0; // wrong tries on the current step
     this.won = false;
     this.settling = false; // chord: three or more notes are down and already judged
+    this.wrong = null; // chord: a wrong grip waiting to see if the hand settles on it
     if (kind === 'find' || kind === 'ear') {
       this.targets = [];
       for (let i = 0; i < rounds; i++) this.targets.push(this._fresh(this.targets[i - 1]));
@@ -93,8 +94,12 @@ export class Drill {
   }
 
   // chord drills: call with every note now held, each time that changes.
+  // A right grip counts at once. A wrong one is only held as `waiting`: a
+  // hand brushing a key on its way to the chord is not a miss. Call judge()
+  // once the notes have stayed the same for a moment.
   held(midis) {
     if (this.won || this.spec.kind !== 'chord') return [];
+    this.wrong = null;
     const pcs = [...new Set(midis.map(mod12))];
     // Fewer than three notes is a hand on its way somewhere: never a miss, and
     // it ends whatever grip came before.
@@ -108,8 +113,22 @@ export class Drill {
     // One wrong grip is one miss, and the chord just played is not a wrong
     // grip for the next one while the hand is still moving off it.
     if (this.settling) return [];
+    this.wrong = [...midis];
+    return [];
+  }
+
+  // Is a wrong grip waiting to be judged?
+  get waiting() {
+    return !!this.wrong;
+  }
+
+  // The hand has stayed on a wrong grip: that is a miss.
+  judge() {
+    if (this.won || !this.wrong) return [];
+    const midis = this.wrong;
+    this.wrong = null;
     this.settling = true;
-    return this.miss({ midis: [...midis] });
+    return this.miss({ midis });
   }
 
   hit(extra) {
@@ -169,6 +188,7 @@ export class Drill {
     this.stepMisses = snap.stepMisses | 0;
     this.won = false;
     this.settling = false;
+    this.wrong = null;
     return true;
   }
 
