@@ -2,7 +2,7 @@
 // in the village's tiles. It shows what the game decided and decides nothing:
 // the figure stands on stone `index` (0 is the near bank, `total` the far one).
 //
-// A trial of the 2D look for the mini-games (issue #8), on only with ?scene=pond.
+// The first of the mini-games' 2D scenes (issue #8). ?scene=spire turns it off.
 
 const TILE = 16;
 const PLAYER_TILE = 84; // dungeon

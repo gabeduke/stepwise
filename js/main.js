@@ -16,8 +16,9 @@ const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 // ?all, or #all where a host drops query strings, unlocks every spire.
 const ALL = params.has('all') || location.hash === '#all';
-// ?scene=pond tries Find the Note as stepping stones in a 2D pond (issue #8).
-const POND = params.get('scene') === 'pond';
+// Find the Note is played across a 2D pond (issue #8: the mini-games go 2D).
+// ?scene=spire brings back the 3D spire behind it.
+const POND = params.get('scene') !== 'spire';
 const pond = POND ? new Pond(document.getElementById('pond')) : null;
 const inPond = () => !!pond && mode === 'drill' && activity?.kind === 'find';
 const STORE = 'stepwise.progress.v1';
