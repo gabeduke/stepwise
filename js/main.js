@@ -2,7 +2,7 @@
 
 import { Game, tokenSemis } from './game.js';
 import { LEVELS, WORLDS, makeWell } from './levels.js';
-import { INTERVALS, isNatural, mod12, noteName, pcName } from './theory.js';
+import { INTERVALS, isNatural, mod12, noteName, pcName, scaleOffsets } from './theory.js';
 import { View } from './scene.js';
 import { Synth } from './audio.js';
 import { Drill } from './drills.js';
@@ -79,6 +79,14 @@ function loadProgress() {
   }
 }
 const progress = loadProgress();
+// Where the player is, so a reload picks up there: the village of a key, a
+// mini-game (with its rounds so far), a spire, or the map after a win.
+function saveWhere(where) {
+  progress.where = where;
+  saveProgress();
+}
+const afterWin = () => (viaDoor ? { mode: 'world', key: region.id } : { mode: 'map', key: region?.id ?? null });
+
 function saveProgress() {
   try {
     localStorage.setItem(STORE, JSON.stringify(progress));
@@ -227,6 +235,7 @@ function apply(events) {
       } else {
         revealed = award(level.id, e.stars);
       }
+      progress.where = afterWin();
       saveProgress();
       playing = false;
       winTimer = setTimeout(() => showWin(e), 1500);
@@ -250,14 +259,17 @@ function showCard(html, onGo) {
 }
 
 function showTitle() {
-  const done = Object.keys(progress.stars).length;
+  const back = Object.keys(progress.stars).length > 0 || !!progress.where || !!progress.world;
+  const welcome = back
+    ? `<p>Welcome back. ${whereWords()}</p>`
+    : `<p>Every stone in the village is a note. <b>Play the note of a stone beside you and you step onto it.</b></p>
+     <p>You start in <b>C major</b>, where every note is a white key. Its houses hold short games, its gates open to chords, and its roads lead on around the circle of fifths.</p>`;
   showCard(
     `<p class="eyebrow">A music theory adventure</p>
      <h2 class="logo">Stepwise</h2>
-     <p>Every stone in the village is a note. <b>Play the note of a stone beside you and you step onto it.</b></p>
-     <p>You start in <b>C major</b>, where every note is a white key. Its houses hold short games, its gates open to chords, and its roads lead on around the circle of fifths.</p>
+     ${welcome}
      <p class="fine">Best with sound on. Play with a MIDI keyboard, the piano on screen, or the <kbd>A</kbd> row of your keyboard. With a MIDI keyboard, click or press a key here once first: browsers will not start sound from a MIDI note.</p>
-     <div class="row"><button data-go class="primary">${done ? 'Continue' : 'Begin'} <kbd>Enter</kbd></button></div>`,
+     <div class="row"><button data-go class="primary">${back ? 'Continue' : 'Begin'} <kbd>Enter</kbd></button></div>`,
     () => {
       synth.unlock();
       const want = params.get('level');
@@ -265,9 +277,40 @@ function showTitle() {
       if (a) return startActivity(a);
       const i = LEVELS.findIndex((l) => l.id === want);
       if (i >= 0) return start(i);
-      village.ready.then(() => showWorld());
+      resume();
     },
   );
+}
+
+// Back to where the last visit left off.
+function resume() {
+  const w = progress.where;
+  if (w?.mode === 'drill') {
+    const a = activityById(w.id);
+    if (a && a.drill) {
+      viaDoor = !!w.door;
+      return beginDrill(a, true, w.drill);
+    }
+  }
+  if (w?.mode === 'spire') {
+    const L = activityById(w.id)?.level ?? LEVELS.find((l) => l.id === w.id);
+    if (L) return begin(L);
+  }
+  if (w?.mode === 'map') return showMap(w.key ? regionById(w.key) : null);
+  village.ready.then(() => showWorld(w?.mode === 'world' ? w.key : undefined));
+}
+
+// Where the last visit left off, in words, for the title card.
+function whereWords() {
+  const w = progress.where;
+  const a = w?.id && activityById(w.id);
+  if (w?.mode === 'drill' && a) {
+    const done = w.drill?.index ?? 0;
+    return `You were playing <b>${a.title}</b> in ${regionById(w.id.split(':')[0]).name}${done ? `, ${done} done` : ''}.`;
+  }
+  if (w?.mode === 'spire') return `You were climbing <b>${a?.title ?? LEVELS.find((l) => l.id === w.id)?.title ?? 'a spire'}</b>. It starts again from the bottom.`;
+  const key = w?.mode === 'world' ? w.key : progress.village;
+  return key ? `You were in the village of <b>${regionById(key).name}</b>.` : '';
 }
 
 function showIntro() {
@@ -398,6 +441,7 @@ function begin(L, skipIntro = false) {
   buildHud();
   say('');
   synth.drone(null);
+  if (index >= 0 || region) saveWhere({ mode: 'spire', id: L.id });
   if (!skipIntro) return showIntro();
   playing = true;
   if (level.tiles[game.pos].echo) apply(game.listen());
@@ -472,6 +516,7 @@ function showWorld(key = region?.id ?? progress.village ?? 'C') {
   $('tips').innerHTML = ['Play a stone\'s note to step onto it.', 'East: one step up the scale. West: one step down.', 'North: a third up. South: a third down.', 'Hold a chord to open a chord gate.']
     .map((t) => `<li>${t}</li>`)
     .join('');
+  saveWhere({ mode: 'world', key });
   const opened = village.open(key);
   worldMoved();
   if (opened.length) say(opened.length > 1 ? 'Gates have opened.' : 'A gate has opened.', 'good');
@@ -530,11 +575,12 @@ function startActivity(a, skipIntro = false) {
   else beginDrill(a, skipIntro);
 }
 
-function beginDrill(a, skipIntro = false) {
+function beginDrill(a, skipIntro = false, snap = null) {
   mode = 'drill';
   activity = a;
   region = regionById(a.id.split(':')[0]);
   drill = new Drill(a.drill);
+  if (snap) drill.restore(snap);
   // The key's spire stands behind the game.
   level = region.activities.find((x) => x.kind === 'spire').level;
   game = new Game(level);
@@ -555,14 +601,18 @@ function beginDrill(a, skipIntro = false) {
   $('palette').innerHTML = '';
   $('ruler').innerHTML = '';
   updateDrillHud();
+  climbDrill();
   say('');
   synth.drone(null);
   if (!skipIntro) return showDrillIntro();
   goDrill();
 }
 
+const saveDrill = () => saveWhere(drill.won ? afterWin() : { mode: 'drill', id: activity.id, door: viaDoor, drill: drill.snapshot() });
+
 function goDrill() {
   playing = true;
+  saveDrill();
   // The ear game sounds the keynote itself, so it gets no drone under it.
   synth.drone(drill.spec.kind === 'ear' ? null : region.tonic, false);
   present(drill.promptEvent());
@@ -574,6 +624,7 @@ function restartDrill() {
   promptPending = false;
   $('card').hidden = true;
   drill.reset();
+  view.handle(game.reset(), game);
   piano.clear();
   latched.clear();
   say('');
@@ -629,7 +680,8 @@ function applyDrill(events) {
         : kind === 'chord' ? `Those notes are not ${drill.targets[drill.index].label}.`
         : 'Not that one. <kbd>r</kbd> hears it again.';
       const hint = e.tries >= (kind === 'ear' ? 3 : 2);
-      say(hint ? `${tell} The lit keys show it.` : tell, 'bad');
+      const back = events.some((x) => x.type === 'back') ? ' Down a step.' : '';
+      say(hint ? `${tell}${back} The lit keys show it.` : `${tell}${back}`, 'bad');
       if (hint) piano.hint(drill.answer());
     } else if (e.type === 'prompt') {
       clearTimeout(promptTimer);
@@ -646,7 +698,30 @@ function applyDrill(events) {
       winTimer = setTimeout(() => showRegionWin(e), 1300);
     }
   }
+  climbDrill(events.some((e) => e.type === 'win'));
   updateDrillHud();
+  if (events.length) saveDrill();
+}
+
+// In a mini-game the figure climbs the key's stair as rounds are won, and
+// slips back down when one is lost: a stone of the scale for each share of
+// the game, from the keynote at the bottom to the keynote at the top.
+const STAIR = scaleOffsets('major');
+function climbDrill(won = false) {
+  const deg = drill.index === 0 ? 0 : Math.max(1, Math.round((drill.index * 7) / drill.total));
+  const to = level.start + STAIR[deg];
+  const from = game.pos;
+  const events = [];
+  if (to !== from) {
+    game.pos = to;
+    if (level.tiles[to]?.veiled && !game.revealed.has(to)) {
+      game.revealed.set(to, true);
+      events.push({ type: 'reveal', index: to, real: true });
+    }
+    events.push({ type: 'move', from, to, semis: Math.abs(to - from), signed: to - from });
+  }
+  if (won) events.push({ type: 'win' });
+  if (events.length) view.handle(events, game);
 }
 
 function showDrillIntro() {

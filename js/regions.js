@@ -71,7 +71,7 @@ function build(key, slot) {
     },
     {
       id: `${id}:run`, kind: 'run', title: 'Scale Run', concept: `${name}, up and back down`, drill: drill('run', 15),
-      intro: [`Play the <b>${name}</b> scale from ${key} up to the next ${key}, then back down.`, 'Nothing is named this time. One wrong note costs a miss, and you stay where you are.'],
+      intro: [`Play the <b>${name}</b> scale from ${key} up to the next ${key}, then back down.`, 'Nothing is named this time. A wrong note costs a miss, and a step: play the note before it again.'],
       tips: ['Whole, whole, half, whole, whole, whole, half.', `Start on any ${key}. The notes count in any octave.`],
       outro: `${spelled}, and home again. The half steps sit between notes 3 and 4, and between 7 and 8.`,
     },

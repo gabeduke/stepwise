@@ -206,8 +206,11 @@ export class Overworld {
     ctx.fillText(text, x + T / 2, py + h / 2 + size * 0.04);
   }
 
-  // A speech bubble over a cell, kept inside the canvas.
-  _bubble(text, cx, cy, below = false) {
+  // A speech bubble over a cell, kept inside the canvas. `avoid` lists cells
+  // it should not cover (the player and the stones to play next): of the
+  // places it could go, above or below the speaker, centred or to one side,
+  // it takes the one that covers least of them.
+  _bubble(text, cx, cy, below = false, avoid = []) {
     const ctx = this.ctx;
     const T = TILE * this.S;
     const [x, y] = this._at(cx, cy);
@@ -230,11 +233,23 @@ export class Overworld {
     const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + pad * 2;
     const h = lines.length * size * 1.32 + pad * 1.6;
     const tipX = x + T / 2;
-    const tipY = below ? y + T * 1.08 : y - T * 0.08;
     const tail = size * 0.6;
-    const bx = clamp(tipX - w / 2, 8 * this.dpr, this.canvas.width - w - 8 * this.dpr);
-    // Keep clear of the top bar and of the piano along the bottom.
-    const by = clamp(below ? tipY + tail : tipY - tail - h, 8 * this.dpr, this.canvas.height - h - 150 * this.dpr);
+    const cells = avoid.map((c) => this._at(c.cx, c.cy));
+    const covered = (bx, by) =>
+      cells.reduce((sum, [ax, ay]) => sum + Math.max(0, Math.min(bx + w, ax + T) - Math.max(bx, ax)) * Math.max(0, Math.min(by + h, ay + T) - Math.max(by, ay)), 0);
+    let best = null;
+    for (const side of [below, !below]) {
+      const tipY = side ? y + T * 1.08 : y - T * 0.08;
+      // Keep clear of the top bar and of the piano along the bottom.
+      const by = clamp(side ? tipY + tail : tipY - tail - h, 8 * this.dpr, this.canvas.height - h - 150 * this.dpr);
+      for (const left of [tipX - w / 2, tipX - size * 1.2, tipX - w + size * 1.2]) {
+        const bx = clamp(left, 8 * this.dpr, this.canvas.width - w - 8 * this.dpr);
+        const cost = covered(bx, by);
+        if (!best || cost < best.cost - 1) best = { bx, by, side, tipY, cost };
+      }
+    }
+    const { bx, by } = best;
+    below = best.side;
     const edge = below ? by : by + h; // the side the tail hangs from
     const out = below ? -1 : 1;
     ctx.fillStyle = '#fffdf6';
@@ -422,7 +437,8 @@ export class Overworld {
         const from = map.nodes.get(talk.from) ?? map.talkers.find((t) => t.id === talk.from);
         // A speaker to the south talks from below, so the bubble never covers the player.
         const below = from.cy > world.here.cy;
-        this._bubble(talk.text, from.cx, from.cy - (talk.kind === 'gate' && !below ? 0.75 : 0), below);
+        const avoid = [world.here, ...world.options().map((o) => o.node)];
+        this._bubble(talk.text, from.cx, from.cy - (talk.kind === 'gate' && !below ? 0.75 : 0), below, avoid);
       }
     }
   }

@@ -6,8 +6,13 @@
 //   chord  a chord is named; hold its notes together, any octave, any inversion
 //   ear    the keynote sounds, then another note of the key; play that note
 //
-// Events: prompt, hit, miss, win. A prompt carries what the screen (or the
-// synth, for `ear`) should present; it never carries the answer for `run`.
+// Events: prompt, hit, miss, back, win. A prompt carries what the screen (or
+// the synth, for `ear`) should present; it never carries the answer for `run`.
+//
+// A wrong note costs a round: after a miss the player is one step further
+// from the end (`back`), unless they are still on the first. In `find` and
+// `ear` the question stands and the round lost is played again at the end; in
+// `run` and `chord` the previous note or chord has to be played again.
 
 import { mod12 } from './theory.js';
 
@@ -29,14 +34,8 @@ export class Drill {
     this.won = false;
     this.settling = false; // chord: three or more notes are down and already judged
     if (kind === 'find' || kind === 'ear') {
-      // ear never asks for the keynote itself: it has just been played.
-      const pool = kind === 'ear' ? scale.slice(1) : scale;
       this.targets = [];
-      for (let i = 0; i < rounds; i++) {
-        let next = pick(pool, this.rng);
-        while (i > 0 && next === this.targets[i - 1]) next = pick(pool, this.rng);
-        this.targets.push(next);
-      }
+      for (let i = 0; i < rounds; i++) this.targets.push(this._fresh(this.targets[i - 1]));
     } else if (kind === 'run') {
       const up = [0, 2, 4, 5, 7, 9, 11, 12];
       this.targets = [...up, ...up.slice(0, -1).reverse()];
@@ -46,6 +45,16 @@ export class Drill {
       throw new Error(`unknown drill: ${kind}`);
     }
     return [this.promptEvent()];
+  }
+
+  // A note to ask for, not the same as the one before it. The ear game never
+  // asks for the keynote itself: it has just been played.
+  _fresh(after) {
+    const { kind, scale } = this.spec;
+    const pool = kind === 'ear' ? scale.slice(1) : scale;
+    let next = pick(pool, this.rng);
+    while (next === after) next = pick(pool, this.rng);
+    return next;
   }
 
   get total() {
@@ -120,7 +129,47 @@ export class Drill {
   miss(extra) {
     this.misses++;
     this.stepMisses++;
-    return [{ type: 'miss', index: this.index, tries: this.stepMisses, ...extra }];
+    const events = [{ type: 'miss', index: this.index, tries: this.stepMisses, ...extra }];
+    if (this.index === 0) return events;
+    const { kind } = this.spec;
+    this.index--;
+    events.push({ type: 'back', index: this.index });
+    if (kind === 'find' || kind === 'ear') {
+      // The question stands: the round just won is dropped, and a new one
+      // waits at the end, so the game is as long as before.
+      this.targets.splice(this.index, 1);
+      this.targets.push(this._fresh(this.targets[this.targets.length - 1]));
+    } else {
+      events.push(this.promptEvent());
+    }
+    return events;
+  }
+
+  // Where the game stands, as plain data that can be kept between visits.
+  snapshot() {
+    const { kind } = this.spec;
+    const asks = kind === 'find' || kind === 'ear';
+    return { index: this.index, misses: this.misses, stepMisses: this.stepMisses, ...(asks ? { asks: this.targets.map((t) => t.pc) } : {}) };
+  }
+
+  // Pick up a snapshot again. Returns false, changing nothing, if it does not fit this game.
+  restore(snap) {
+    const { kind, scale } = this.spec;
+    if (!snap || !Number.isInteger(snap.index) || snap.index < 0) return false;
+    let targets = this.targets;
+    if (kind === 'find' || kind === 'ear') {
+      if (!Array.isArray(snap.asks) || snap.asks.length !== this.total) return false;
+      targets = snap.asks.map((pc) => scale.find((n) => n.pc === pc));
+      if (targets.some((t) => !t)) return false;
+    }
+    if (snap.index >= targets.length) return false;
+    this.targets = targets;
+    this.index = snap.index;
+    this.misses = snap.misses | 0;
+    this.stepMisses = snap.stepMisses | 0;
+    this.won = false;
+    this.settling = false;
+    return true;
   }
 
   stars() {

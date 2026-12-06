@@ -80,7 +80,23 @@ test('find: the named note wins in any octave, a wrong note is a miss', () => {
   assert.equal(miss[0].tries, 1);
   assert.equal(d.noteOn(at(want + 1))[0].tries, 2);
   assert.deepEqual(d.answer().pcs, [want]);
-  assert.equal(d.index, 0, 'a miss does not move on');
+  assert.equal(d.index, 0, 'a miss on the first round loses nothing');
+});
+
+test('find: a miss loses a round, but the question stands and the game is as long', () => {
+  const d = drillOf('C:find', 7);
+  const pcOf = (name) => regionById('C').scale.find((n) => n.name === name).pc;
+  for (let i = 0; i < 3; i++) d.noteOn(at(pcOf(d.promptEvent().name)));
+  const asked = d.promptEvent().name;
+  const events = d.noteOn(at(pcOf(asked) + 1));
+  assert.deepEqual(types(events), ['miss', 'back']);
+  assert.equal(d.index, 2);
+  assert.equal(d.total, 8);
+  assert.equal(d.promptEvent().name, asked, 'the same note is still asked for');
+  assert.equal(d.misses, 1);
+  for (let i = 0; i < 20 && !d.won; i++) d.noteOn(at(pcOf(d.promptEvent().name)));
+  assert.equal(d.won, true);
+  assert.equal(d.stars(), 2);
 });
 
 test('run: the scale up and down by note name, in order, in any octave', () => {
@@ -106,12 +122,16 @@ test('run: the scale up and down by note name, in order, in any octave', () => {
   assert.deepEqual(types(d.noteOn(60)), ['miss'], 'C does not start G major');
   assert.deepEqual(d.answer(), { pcs: [7] });
   assert.deepEqual(types(d.noteOn(67)), ['hit', 'prompt']);
-  assert.deepEqual(types(d.noteOn(71)), ['miss'], 'B is in the key, but A comes first');
+  assert.deepEqual(types(d.noteOn(71)), ['miss', 'back', 'prompt'], 'B is in the key, but A comes first: back to G');
+  assert.equal(d.promptEvent().degree, 1);
+  assert.deepEqual(types(d.noteOn(67)), ['hit', 'prompt']);
   assert.deepEqual(types(d.noteOn(69 + 12)), ['hit', 'prompt'], 'any octave of the next note');
   for (const n of [71, 72, 74, 76]) assert.deepEqual(types(d.noteOn(n)), ['hit', 'prompt']);
   const tries = d.noteOn(77);
-  assert.deepEqual(types(tries), ['miss'], 'F natural is not in G major');
+  assert.deepEqual(types(tries), ['miss', 'back', 'prompt'], 'F natural is not in G major');
   assert.equal(tries[0].index, 6);
+  assert.equal(d.index, 5, 'and E has to be played again');
+  assert.deepEqual(types(d.noteOn(76)), ['hit', 'prompt']);
   assert.deepEqual(types(d.noteOn(78)), ['hit', 'prompt']);
   const p = d.promptEvent();
   assert.equal(p.degree, 8);
@@ -148,9 +168,11 @@ test('chord: held together, any inversion; one wrong grip is one miss', () => {
   assert.deepEqual(types(d.held([53, 57, 60, 65])), ['hit', 'prompt'], 'doubled notes are fine');
   assert.equal(d.promptEvent().label, 'G');
   d.held([]);
-  assert.deepEqual(types(d.held([55, 59, 60])), ['miss'], 'a fresh wrong grip is a miss');
+  assert.deepEqual(types(d.held([55, 59, 60])), ['miss', 'back', 'prompt'], 'a fresh wrong grip is a miss, and F again');
+  assert.equal(d.promptEvent().label, 'F');
   assert.deepEqual(d.held([55, 59]), []);
-  assert.deepEqual(types(d.held([55, 59, 61])), ['miss'], 'lifting a finger and trying again is a new try');
+  assert.deepEqual(types(d.held([55, 59, 61])), ['miss', 'back', 'prompt'], 'lifting a finger and trying again is a new try');
+  assert.equal(d.promptEvent().label, 'C');
   assert.equal(d.misses, 3);
   assert.equal(d.stars(), 1);
 });
@@ -221,4 +243,34 @@ test('each key has a mist spire that is winnable, at par, by note or by interval
     assert.equal(slip.falls, 1, 'a note outside the key falls through the mist');
     assert.equal(level.names[mod12(level.base)], r.id);
   }
+});
+
+test('a game half played is kept and picked up again', () => {
+  for (const kind of ['find', 'run', 'chord', 'ear']) {
+    const d = drillOf(`D:${kind}`, 5);
+    for (let i = 0; i < 2; i++) {
+      const a = d.answer().pcs.map((pc) => at(pc));
+      if (kind === 'chord') {
+        d.held([]);
+        d.held(a);
+      } else d.noteOn(a[0]);
+    }
+    if (kind !== 'chord') d.noteOn(at(mod12(d.answer().pcs[0] + 1)));
+    const snap = JSON.parse(JSON.stringify(d.snapshot()));
+    const e = drillOf(`D:${kind}`, 99);
+    assert.equal(e.restore(snap), true, kind);
+    assert.deepEqual([e.index, e.misses, e.stepMisses], [d.index, d.misses, d.stepMisses], kind);
+    assert.deepEqual(e.promptEvent(), d.promptEvent(), kind);
+    assert.deepEqual(e.targets, d.targets, kind);
+  }
+});
+
+test('a snapshot that does not fit is refused and changes nothing', () => {
+  const d = drillOf('C:find');
+  const before = d.snapshot();
+  assert.equal(d.restore(null), false);
+  assert.equal(d.restore({ index: 99, asks: before.asks }), false);
+  assert.equal(d.restore({ index: 1, asks: [1, 3] }), false, 'wrong length');
+  assert.equal(d.restore({ index: 1, asks: before.asks.map(() => 1) }), false, 'C♯ is not in C major');
+  assert.deepEqual(d.snapshot(), before);
 });
