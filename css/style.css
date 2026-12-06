@@ -167,6 +167,7 @@ body.drill-on #palette, body.drill-on #cmd, body.keys-on #ruler-wrap { display: 
 .key i.laptop { font: 600 10px ui-monospace, "SF Mono", Menlo, monospace; text-transform: uppercase; opacity: 0.65; }
 .key i.notes { font: 700 12px/1.1 var(--sans); }
 .key i.notes.off { font-weight: 500; opacity: 0.5; }
+.key.black i.notes.off { opacity: 0.78; }
 .key.black i.notes { font-size: 9.5px; }
 .key.white i.notes:not(.off) { color: #2b2840; }
 .key.black i.notes:not(.off) { color: #f4efe6; }
