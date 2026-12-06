@@ -1,6 +1,10 @@
 # Stepwise
 
-A music theory adventure. You climb spiral spires where every stone is one semitone, and the only way to move is by interval: `2` is a major 2nd, `m` `3` a minor 3rd, `5` a perfect 5th, `8` an octave. The keys you learn are the theory.
+A music theory adventure for the piano keyboard. You walk a small top-down village by playing notes: every stepping stone is a note, and playing a neighbouring stone's note steps you onto it. The houses hold short games, gates open to chords, and fog lifts as you explore. You start in C major, where every note is a white key.
+
+Behind the village is a map of the circle of fifths: each key you clear lifts the fog from the keys a 5th either side of it. Every key holds five short games. So far only C major has a village; the other keys are played from the map.
+
+It began as one game, the spires: spiral stairs where every stone is one semitone and the only way to move is by interval (`2` is a major 2nd, `m` `3` a minor 3rd, `5` a perfect 5th). Those 18 levels are still here, under "The old spires" on the map.
 
 **Play it: https://gabeduke.github.io/stepwise/** (GitHub Pages, served from `main`.)
 
@@ -14,11 +18,62 @@ npm run serve
 
 Then open http://localhost:8137. It has to be served over HTTP, not opened as a file, because it uses ES modules.
 
-Add `?all` (or `#all`) to the address to unlock every spire, or `?level=2-3` to start on one.
+Add `?all` (or `#all`) to the address to open every key and spire, or `?level=2-3` or `?level=G:run` to start on one.
 
 `index.web.html` is the same page for hosts that take only the game's own files and will not serve `.glb`: Three.js comes from a CDN instead of `vendor/`, and the props load from `assets/*.gltf.json` (made by `node tools/glb_to_json.mjs`).
 
-## How it plays
+## The village
+
+The notes are not written on the map. They follow from where a stone lies, counted from the keynote under the start:
+
+| Direction | Note |
+| --- | --- |
+| East | one step up the scale |
+| West | one step down |
+| North | a third up |
+| South | a third down |
+
+So the four stones around you always carry four different notes, three stones in a line north to south spell a chord, and the same village plays in any key.
+
+- **Doors** stand at dead ends. Step onto one and its game opens; when it ends you are back on the doorstep.
+- **Chord gates** open when you stand beside them and hold the chord (I, IV or V), all notes together. On the piano on screen, taps latch there.
+- **Star gates** open once enough of the village's games are won. The roads out need all five.
+- **Mist** hides a stone's note until you have stood on it. The rule still holds.
+- **Signs and villagers** speak while you stand beside them.
+
+A wrong note costs nothing: you stay where you are. `Esc` or `l` opens the map; the Village button comes back.
+
+### Editing the world
+
+The village is [`world/stepwise.ldtk`](world/stepwise.ldtk), an [LDtk](https://ldtk.io) project (made for 1.5.3). Open it in LDtk and edit it there: paint tiles on `Ground` and `Props`, and place `Stone`, `Door`, `Gate`, `Exit`, `Sign` and `Villager` on `Entities`. Each entity's fields are described in the editor. In texts, `{1}` to `{7}` become the notes of the key and `{key}` its name. A level's `key` field says which key it is; one level per key.
+
+Then run `npm test`. The tests read the saved file and say, in words, if a door is not at a dead end, a stone cannot be reached, a gate could trap someone holding its chord, or a game is missing.
+
+`node tools/world/build_world.mjs` wrote the first draft of that file. It refuses to overwrite the file once it has been edited (`--force` overrides).
+
+The tiles are Kenney's Tiny Town and Tiny Dungeon (CC0, [kenney.nl](https://kenney.nl)), in [`assets/world/`](assets/world/).
+
+## The map and its games
+
+Each of the twelve major keys has the same five games, built from the key alone:
+
+| Game | What you do |
+| --- | --- |
+| Find the Note | A note of the key is named. Play it, in any octave. |
+| Scale Run | Play the scale up an octave and back down. Nothing is named. |
+| Three Chords | Hold the I, IV and V chords, all three notes together. |
+| Play It Back | Hear the keynote, then another note of the key. Play the second. |
+| The Stair in the Mist | Climb the key's spire: only the notes of the key are stone. |
+
+Three ways to play notes, all the same to the game:
+
+- **A MIDI keyboard** (the MIDI button, in Chrome or Edge; it reconnects by itself after the first time). It walks the village, and it also drives the map and the cards: play the note shown beside a choice, or any note to press a card's main button. Browsers will not start sound from a MIDI note, so click or press a key on the page once first.
+- **The piano on screen**, two octaves from C3. In the chord game a tap latches a key, since one pointer cannot hold three.
+- **The `A` row of the computer keyboard**: `A S D F G H J K` are the white keys from middle C, `W E T Y U` the black.
+
+Everything sits between C3 and C5, so a 25-key controller reaches all of it. `r` hears a clue again, `Esc` opens the map.
+
+## How the spires play
 
 | Key | What it does |
 | --- | --- |
@@ -29,7 +84,7 @@ Add `?all` (or `#all`) to the address to unlock every spire, or `?level=2-3` to 
 | `r` | hear the clue again |
 | arrows, or drag | look around |
 | `Backspace` | restart the spire |
-| `l` | choose a spire |
+| `l` | open the map |
 
 The spire is a helix with twelve stones to a turn, so a note always stands directly above itself an octave lower. Things in the way:
 
@@ -58,9 +113,16 @@ A MIDI keyboard works too (the MIDI button, in Chrome or Edge): play a note and 
 | `js/theory.js` | Notes, intervals, scales, chords. Pure. |
 | `js/game.js` | The rules: a `Game` takes keys and returns events. Pure. Also a breadth-first solver. |
 | `js/levels.js` | The 18 levels as data, with their words, and the Echo Well generator. |
+| `js/drills.js` | Rules for the keyboard games: notes in, events out. Pure. |
+| `js/regions.js` | The twelve keys of the map and each one's five games, generated from the key. |
+| `js/piano.js` | The piano on screen. |
+| `js/ldtk.js` | Reads the LDtk project into tiles and entities. Pure. |
+| `js/world.js` | Rules for the village: stones, gates, doors, fog, and the checks a map must pass. Pure. |
+| `js/overworld.js` | The 2D canvas view of the village. Animates events; decides nothing. |
+| `js/village.js` | Loads the world and turns notes into steps. |
 | `js/scene.js` | The Three.js view. Draws the game and animates events; decides nothing. |
 | `js/audio.js` | Web Audio synth: stones, echoes, chords, drone. |
-| `js/main.js` | Keys, HUD, cards, progress, MIDI. |
+| `js/main.js` | Keys, notes, HUD, cards, the map, progress, MIDI. |
 | `tools/blender/` | Scripts that build the `.glb` props in `assets/` with Blender, headless. The game falls back to plain shapes if a prop is missing. |
 
 ## Tests
@@ -69,9 +131,9 @@ A MIDI keyboard works too (the MIDI button, in Chrome or Edge): play a note and 
 npm test
 ```
 
-Every level's intended route is played to a win at par, and the solver checks that each level is winnable and that par is the best possible for every roll of the echo stones.
+Every level's intended route is played to a win at par, and the solver checks that each level is winnable and that par is the best possible for every roll of the echo stones. The keyboard games are played to a win in all twelve keys, and each key's spire is proved winnable by note and by interval. The village file is checked as saved, in all twelve keys, and walked end to end by note.
 
-`window.__stepwise` in the browser console exposes the game, the view and the synth's note log, and `__stepwise.press('3 m3 -2')` plays moves.
+`window.__stepwise` in the browser console exposes the game, the view and the synth's note log. `__stepwise.press('3 m3 -2')` plays moves, `__stepwise.play('G:run')` starts a game, `__stepwise.world('C')` opens a village (`__stepwise.state().world` says where you stand and which notes lead on), and `__stepwise.onMidi({ data: [0x90, 60, 100] })` is a MIDI note-on without a controller.
 
 ## Adding a level
 

@@ -78,3 +78,19 @@ export function parseChord(symbol) {
   const type = CHORD_TYPES[m[2] || ''];
   return { symbol, root, type: type.name, tones: type.tones, pcs: type.tones.map((t) => mod12(root + t)) };
 }
+
+// The seven note names of a major key, spelled so every letter appears once:
+// 'F' -> F G A B♭ C D E, 'F♯' -> F♯ G♯ A♯ B C♯ D♯ E♯.
+export function spellMajor(tonic) {
+  const m = /^([A-G])([#b♯♭]?)$/.exec(tonic);
+  if (!m) throw new Error(`bad key: ${tonic}`);
+  const letters = 'CDEFGAB';
+  const start = letters.indexOf(m[1]);
+  const root = pcOf(tonic);
+  return scaleOffsets('major').slice(0, 7).map((off, i) => {
+    const letter = letters[(start + i) % 7];
+    let diff = mod12(root + off - LETTER_PC[letter]);
+    if (diff > 6) diff -= 12;
+    return letter + (diff > 0 ? '♯'.repeat(diff) : '♭'.repeat(-diff));
+  });
+}

@@ -124,6 +124,13 @@ export class Game {
     return this.move(d);
   }
 
+  // Leap to the nearest stone with this note's name, whatever octave was played.
+  toNearest(midi) {
+    let d = mod12(midi - this.midiAt(this.pos));
+    if (d > 6) d -= 12;
+    return d === 0 ? this.listen() : this.move(d);
+  }
+
   move(signed) {
     if (this.won) return [];
     const L = this.level;
