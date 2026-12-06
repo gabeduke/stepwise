@@ -251,7 +251,7 @@ const SPECS = [
   },
 ];
 
-function compile(spec) {
+export function compile(spec) {
   const base = midiOf(spec.base);
   const mist = spec.mist || { real: [], fake: [] };
   const echoes = spec.echoes || [];

@@ -5,6 +5,10 @@ import { LEVELS, WORLDS, makeWell } from './levels.js';
 import { INTERVALS, isNatural, mod12, noteName, pcName } from './theory.js';
 import { View } from './scene.js';
 import { Synth } from './audio.js';
+import { Drill } from './drills.js';
+import { Piano } from './piano.js';
+import { REGIONS, activityById, isCleared, isOpen, regionById, regionByPc } from './regions.js';
+import { Village } from './village.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -21,6 +25,27 @@ let playing = false; // false while a card is up
 let echoTimer = 0;
 let winTimer = 0;
 let sayTimer = 0;
+let promptTimer = 0;
+let promptPending = false; // the ear game's next question has not sounded yet
+let mode = 'spire'; // 'spire', 'drill' for a keyboard mini-game, or 'world' for the village
+let viaDoor = false; // the game in play was entered through a village door
+let drill = null;
+let activity = null; // the map activity in play, if any
+let region = null; // its key; null in the old spires
+let mapRegion = null; // the key whose activities the map is showing
+let mapMsg = '';
+let revealed = []; // keys the last win lifted the fog from
+let cardAt = 0;
+const held = new Set(); // notes held down on a controller or the key row
+const latched = new Set(); // notes tapped on in a chord game
+
+// The computer keyboard as one octave of piano, from middle C.
+const KEY_ROW = { KeyA: 60, KeyW: 61, KeyS: 62, KeyE: 63, KeyD: 64, KeyF: 65, KeyT: 66, KeyG: 67, KeyY: 68, KeyH: 69, KeyU: 70, KeyJ: 71, KeyK: 72 };
+const piano = new Piano($('piano'), {
+  onDown: tapDown,
+  onUp: tapUp,
+  keyHints: Object.fromEntries(Object.entries(KEY_ROW).map(([code, midi]) => [midi, code.slice(3)])),
+});
 
 // ── progress ──
 function loadProgress() {
@@ -38,6 +63,14 @@ function saveProgress() {
     /* private mode: progress lasts for this visit only */
   }
 }
+const winsIn = (r) => r.activities.filter((a) => progress.stars[a.id] > 0).length;
+// Save an activity's stars. Returns the keys this lifted the fog from.
+function award(id, stars) {
+  const before = REGIONS.filter((r) => isOpen(r, progress.stars, ALL));
+  progress.stars[id] = Math.max(progress.stars[id] || 0, stars);
+  saveProgress();
+  return REGIONS.filter((r) => isOpen(r, progress.stars, ALL) && !before.includes(r));
+}
 const unlocked = (i) => ALL || i === 0 || progress.stars[LEVELS[i - 1].id] > 0;
 const firstOpen = () => {
   const i = LEVELS.findIndex((l) => !progress.stars[l.id]);
@@ -47,9 +80,12 @@ const firstOpen = () => {
 // ── words ──
 const kbd = (keys) => keys.map((k) => `<kbd>${k}</kbd>`).join('');
 const semisText = (n) => `${n} semitone${n === 1 ? '' : 's'}`;
-const nameAt = (i) => pcName(level.base + i, level.flats);
+const nameAt = (i) => level.names?.[mod12(level.base + i)] ?? pcName(level.base + i, level.flats);
 const isWell = () => level.id === 'well';
-const tag = () => (isWell() ? 'Ear practice' : `${WORLDS.find((w) => w.id === level.world).name} · ${level.id}`);
+const tag = () => (region ? region.name : isWell() ? 'Ear practice' : `${WORLDS.find((w) => w.id === level.world).name} · ${level.id}`);
+const regionAccent = (r) => `hsl(${(42 + r.slot * 30) % 360} 88% 74%)`;
+// Where a key's keynote is played from: the octave around middle C.
+const homeNote = (pc) => (pc >= 7 ? 48 : 60) + pc;
 const wellOpen = () => ALL || progress.stars['2-4'] > 0;
 
 function say(html, tone = '') {
@@ -63,7 +99,7 @@ function say(html, tone = '') {
 // ── HUD ──
 function buildHud() {
   const world = WORLDS.find((w) => w.id === level.world);
-  document.documentElement.style.setProperty('--accent', world.accent);
+  document.documentElement.style.setProperty('--accent', region ? regionAccent(region) : world.accent);
   $('lvl-id').textContent = tag();
   $('lvl-title').textContent = level.title;
   $('lvl-concept').textContent = level.concept;
@@ -166,7 +202,7 @@ function apply(events) {
         w.streak = e.falls === 0 ? w.streak + 1 : 0;
         w.best = Math.max(w.best, w.streak);
       } else {
-        progress.stars[level.id] = Math.max(progress.stars[level.id] || 0, e.stars);
+        revealed = award(level.id, e.stars);
       }
       saveProgress();
       playing = false;
@@ -180,6 +216,7 @@ function apply(events) {
 function showCard(html, onGo) {
   $('card-panel').innerHTML = html;
   $('card').hidden = false;
+  cardAt = performance.now();
   const go = $('card-panel').querySelector('[data-go]');
   go.onclick = () => {
     $('card').hidden = true;
@@ -190,18 +227,22 @@ function showCard(html, onGo) {
 }
 
 function showTitle() {
-  const done = LEVELS.filter((l) => progress.stars[l.id]).length;
+  const done = Object.keys(progress.stars).length;
   showCard(
     `<p class="eyebrow">A music theory adventure</p>
      <h2 class="logo">Stepwise</h2>
-     <p>The spires have gone quiet. Climb them, and wake the bells.</p>
-     <p>You cannot walk here. You can only move the way music does: <b>by interval</b>. Every key you learn is a piece of theory you keep.</p>
-     <p class="fine">Best with sound on. A MIDI keyboard works too.</p>
-     <div class="row"><button data-go class="primary">${done ? 'Continue' : 'Begin'} <kbd>Enter</kbd></button>${done ? '<button data-do="levels">Spires</button>' : ''}</div>`,
+     <p>Every stone in the village is a note. <b>Play the note of a stone beside you and you step onto it.</b></p>
+     <p>You start in <b>C major</b>, where every note is a white key. Its houses hold short games, its gates open to chords, and its roads lead on around the circle of fifths.</p>
+     <p class="fine">Best with sound on. Play with a MIDI keyboard, the piano on screen, or the <kbd>A</kbd> row of your keyboard. With a MIDI keyboard, click or press a key here once first: browsers will not start sound from a MIDI note.</p>
+     <div class="row"><button data-go class="primary">${done ? 'Continue' : 'Begin'} <kbd>Enter</kbd></button></div>`,
     () => {
       synth.unlock();
-      const want = LEVELS.findIndex((l) => l.id === params.get('level'));
-      start(want >= 0 ? want : firstOpen());
+      const want = params.get('level');
+      const a = want && activityById(want);
+      if (a) return startActivity(a);
+      const i = LEVELS.findIndex((l) => l.id === want);
+      if (i >= 0) return start(i);
+      village.ready.then(() => showWorld());
     },
   );
 }
@@ -215,7 +256,7 @@ function showIntro() {
      <h2>${level.title}</h2>
      ${level.intro.map((p) => `<p>${p}</p>`).join('')}
      ${fresh}
-     <div class="row"><button data-go class="primary">Climb <kbd>Enter</kbd></button></div>`,
+     <div class="row"><button data-go class="primary">Climb <kbd>Enter</kbd></button><button data-do="map">Map</button></div>`,
     () => {
       synth.unlock();
       playing = true;
@@ -226,6 +267,7 @@ function showIntro() {
 }
 
 function showWin(e) {
+  if (region) return showRegionWin(e);
   if (isWell()) {
     const w = progress.well;
     return showCard(
@@ -247,7 +289,7 @@ function showWin(e) {
      <p class="tally">${e.moves} moves (par ${level.par}) · ${e.falls} falls. ${verdict}</p>
      <p class="learned">${level.outro}</p>
      ${last ? '<p>Every bell in every spire is ringing. You know your intervals, your scales and your chords, and you can hear them. That is the whole foundation.</p>' : ''}
-     <div class="row"><button data-go class="primary">${last ? 'Back to the spires' : 'Next spire'} <kbd>Enter</kbd></button><button data-do="replay">Climb again</button></div>`,
+     <div class="row"><button data-go class="primary">${last ? 'Back to the spires' : 'Next spire'} <kbd>Enter</kbd></button><button data-do="replay">Climb again</button><button data-do="map">Map</button></div>`,
     () => (last ? actions.levels() : start(index + 1)),
   );
 }
@@ -270,6 +312,7 @@ function showLevels() {
   $('levels-panel').innerHTML = `<h2>The Spires</h2>${html}${well}<div class="row"><button id="levels-close">Close <kbd>Esc</kbd></button></div>`;
   $('levels').hidden = false;
   $('card').hidden = true;
+  $('map').hidden = true;
   for (const b of $('levels-panel').querySelectorAll('.lvl[data-i]')) {
     b.onclick = () => {
       $('levels').hidden = true;
@@ -286,14 +329,15 @@ function showLevels() {
 }
 function closeLevels() {
   $('levels').hidden = true;
-  if (!level) showTitle();
-  else if (!playing && !game.won) showIntro();
-  else if (game.won) begin(isWell() ? makeWell(level.round) : level);
+  if (!playing) showMap();
 }
 
 function showHelp() {
   $('help-panel').innerHTML = `<h2>How to play</h2>
-    <p>Each stone is one semitone. You move by interval, named the way musicians name it.</p>
+    <p><b>In the village</b> every stone is a note. Play the note of a stone beside you to step onto it: east is a step up the scale, west a step down, north a third up, south a third down. Hold a chord to open a chord gate. Doors lead to the games.</p>
+    <p><b>In a key's games</b> you play notes: on a MIDI keyboard, on the piano on screen, or on the <kbd>A</kbd> row (<kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> are the white keys from middle C, <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> the black). <kbd>r</kbd> hears the clue again, <kbd>Esc</kbd> opens the map.</p>
+    <p>A MIDI keyboard also drives the map and the cards: play the note shown beside a choice, or any note to press the main button.</p>
+    <p><b>On a spire</b> each stone is one semitone and you move by interval, named the way musicians name it. Playing a note leaps to it.</p>
     <table>
       <tr><td><kbd>2</kbd> <kbd>3</kbd> <kbd>6</kbd> <kbd>7</kbd></td><td>major 2nd, 3rd, 6th, 7th</td></tr>
       <tr><td><kbd>m</kbd> then a number</td><td>the minor version, one semitone smaller</td></tr>
@@ -302,7 +346,7 @@ function showHelp() {
       <tr><td><kbd>r</kbd></td><td>listen to the clue again</td></tr>
       <tr><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>look around the spire</td></tr>
       <tr><td><kbd>Backspace</kbd></td><td>start the spire again</td></tr>
-      <tr><td><kbd>l</kbd></td><td>choose a spire</td></tr>
+      <tr><td><kbd>l</kbd></td><td>open the map</td></tr>
     </table>
     <p>Intervals only work once a spire has taught them. The strip at the bottom is the stair laid out flat: one cell per semitone, lowest on the left.</p>
     <div class="row"><button id="help-close" class="primary">Got it <kbd>Esc</kbd></button></div>`;
@@ -318,9 +362,15 @@ function begin(L, skipIntro = false) {
   index = LEVELS.indexOf(L);
   level = L;
   game = new Game(level);
+  mode = 'spire';
+  region = L.region ? regionById(L.region) : null;
+  activity = region ? activityById(L.id) : null;
   clearTimeout(echoTimer);
   clearTimeout(winTimer);
+  clearTimeout(promptTimer);
+  promptPending = false;
   playing = false;
+  chrome();
   view.setLevel(level, game);
   buildHud();
   say('');
@@ -332,6 +382,7 @@ function begin(L, skipIntro = false) {
 
 function restart() {
   if (!level) return;
+  if (mode === 'drill') return restartDrill();
   clearTimeout(echoTimer);
   clearTimeout(winTimer);
   $('card').hidden = true;
@@ -344,14 +395,451 @@ function restart() {
 
 const actions = {
   levels: showLevels,
+  map: () => showMap(),
+  stay: () => ($('card').hidden = true),
   replay: () => {
     restart();
-    synth.drone(level.dronePc, !!level.minor);
+    if (mode === 'spire') synth.drone(level.dronePc, !!level.minor);
   },
 };
 
+// ── the village ──
+const village = new Village($('world'), {
+  synth,
+  scaleOf: (key) => regionById(key).scale,
+  doorInfo: (key, game) => {
+    const a = activityById(`${key}:${game}`);
+    return a ? { title: a.title, won: progress.stars[a.id] > 0 } : null;
+  },
+  wins: (key) => winsIn(regionById(key)),
+  saved: (key) => progress.world?.[key] ?? null,
+  save: (key, snapshot) => {
+    (progress.world ??= {})[key] = snapshot;
+    progress.village = key;
+    saveProgress();
+  },
+  moved: () => worldMoved(),
+  enter: (key, game) => {
+    startActivity(activityById(`${key}:${game}`));
+    viaDoor = true;
+  },
+  exit: (to) => showRoad(to),
+});
+
+// Walk the village of a key. Falls back to the map if its world is missing.
+function showWorld(key = region?.id ?? progress.village ?? 'C') {
+  if (!village.has(key)) key = 'C';
+  if (!village.has(key)) return showMap();
+  mode = 'world';
+  region = regionById(key);
+  activity = null;
+  viaDoor = false;
+  clearTimeout(echoTimer);
+  clearTimeout(winTimer);
+  clearTimeout(promptTimer);
+  promptPending = false;
+  playing = true;
+  $('card').hidden = true;
+  chrome();
+  synth.drone(null);
+  say('');
+  document.documentElement.style.setProperty('--accent', regionAccent(region));
+  $('lvl-id').textContent = region.name;
+  $('lvl-title').textContent = 'The Village';
+  $('tips').innerHTML = ['Play a stone\'s note to step onto it.', 'East: one step up the scale. West: one step down.', 'North: a third up. South: a third down.', 'Hold a chord to open a chord gate.']
+    .map((t) => `<li>${t}</li>`)
+    .join('');
+  const opened = village.open(key);
+  worldMoved();
+  if (opened.length) say(opened.length > 1 ? 'Gates have opened.' : 'A gate has opened.', 'good');
+}
+
+// After every step: fresh hints on the piano, and where you stand in the corner.
+function worldMoved() {
+  for (const m of latched) piano.setDown(m, held.has(m));
+  latched.clear();
+  piano.clearHints();
+  piano.hint(village.hints());
+  const s = village.state();
+  $('lvl-concept').textContent = `Standing on ${s.at.note} · ${s.wins} of 5 games won`;
+}
+
+// The end of a road out of the village.
+function showRoad(to) {
+  const r = regionById(to);
+  showCard(
+    `<p class="eyebrow">The road out of ${region.name}</p>
+     <h2>${r.name}</h2>
+     <p>${r.about}. ${r.names.join(' ')}</p>
+     <p>Its village is not built yet. Its five games are ready on the map.</p>
+     <div class="row"><button data-go class="primary">Open the map at ${r.name} <kbd>Enter</kbd></button><button data-do="stay">Stay in the village</button></div>`,
+    () => showMap(r),
+  );
+}
+
+// ── mini-games ──
+// Show the parts of the screen this kind of play uses.
+function chrome() {
+  $('map').hidden = true;
+  $('levels').hidden = true;
+  document.body.classList.toggle('world-on', mode === 'world');
+  view.paused = mode === 'world';
+  if (mode !== 'world') village.close();
+  document.body.classList.toggle('keys-on', !!region);
+  document.body.classList.toggle('drill-on', mode === 'drill');
+  $('piano').hidden = !region;
+  $('prompt').hidden = mode !== 'drill';
+  $('lbl-moves').textContent = mode === 'drill' ? 'done' : 'moves';
+  $('lbl-falls').textContent = mode === 'drill' ? 'misses' : 'falls';
+  piano.clear();
+  held.clear();
+  latched.clear();
+}
+
+const nameIn = (midi) => region.scale.find((n) => n.pc === mod12(midi))?.name ?? pcName(midi, region.flats);
+const allHeld = () => [...new Set([...held, ...latched])];
+
+function startActivity(a, skipIntro = false) {
+  $('map').hidden = true;
+  viaDoor = false;
+  if (a.kind === 'spire') begin(a.level, skipIntro);
+  else beginDrill(a, skipIntro);
+}
+
+function beginDrill(a, skipIntro = false) {
+  mode = 'drill';
+  activity = a;
+  region = regionById(a.id.split(':')[0]);
+  drill = new Drill(a.drill);
+  // The key's spire stands behind the game.
+  level = region.activities.find((x) => x.kind === 'spire').level;
+  game = new Game(level);
+  index = -1;
+  clearTimeout(echoTimer);
+  clearTimeout(winTimer);
+  clearTimeout(promptTimer);
+  promptPending = false;
+  playing = false;
+  view.setLevel(level, game);
+  chrome();
+  document.documentElement.style.setProperty('--accent', regionAccent(region));
+  $('lvl-id').textContent = region.name;
+  $('lvl-title').textContent = a.title;
+  $('lvl-concept').textContent = a.concept;
+  $('par').textContent = '';
+  $('tips').innerHTML = a.tips.map((t) => `<li>${t}</li>`).join('');
+  $('palette').innerHTML = '';
+  $('ruler').innerHTML = '';
+  updateDrillHud();
+  say('');
+  synth.drone(null);
+  if (!skipIntro) return showDrillIntro();
+  goDrill();
+}
+
+function goDrill() {
+  playing = true;
+  // The ear game sounds the keynote itself, so it gets no drone under it.
+  synth.drone(drill.spec.kind === 'ear' ? null : region.tonic, false);
+  present(drill.promptEvent());
+}
+
+function restartDrill() {
+  clearTimeout(winTimer);
+  clearTimeout(promptTimer);
+  promptPending = false;
+  $('card').hidden = true;
+  drill.reset();
+  piano.clear();
+  latched.clear();
+  say('');
+  goDrill();
+}
+
+function updateDrillHud() {
+  $('moves').textContent = `${drill.index}/${drill.total}`;
+  $('falls').textContent = drill.misses;
+  $('pips').innerHTML = Array.from({ length: drill.total }, (_, i) => `<i class="${i < drill.index ? 'on' : i === drill.index ? 'now' : ''}"></i>`).join('');
+}
+
+// Put the current step on screen (or, for the ear game, in the air).
+function present(p) {
+  promptPending = false;
+  const big = $('prompt-big');
+  const sub = $('prompt-sub');
+  piano.clearHints();
+  if (p.kind === 'find') {
+    big.textContent = p.name;
+    sub.textContent = 'Play this note, in any octave';
+  } else if (p.kind === 'run') {
+    big.textContent = p.down ? '↓' : '↑';
+    sub.textContent = p.index === 0 ? `Start on ${region.id}` : `Note ${p.degree} of the scale, going ${p.down ? 'down' : 'up'}`;
+  } else if (p.kind === 'chord') {
+    big.textContent = p.label;
+    sub.textContent = `The ${p.numeral} chord: hold its three notes together`;
+  } else {
+    big.textContent = '♪';
+    sub.innerHTML = `${region.id}, then another note. Play the second one. <kbd>r</kbd> hears it again.`;
+    const root = homeNote(p.tonic);
+    synth.note(root, { dur: 1.0, vel: 0.7 });
+    synth.note(root + mod12(p.pc - p.tonic), { delay: 0.75, dur: 1.4, vel: 0.8 });
+  }
+  updateDrillHud();
+}
+
+function applyDrill(events) {
+  for (const e of events) {
+    const notes = e.midis ?? (e.midi !== undefined ? [e.midi] : []);
+    if (e.type === 'hit') {
+      for (const m of notes) piano.flash(m, 'hit');
+      say('');
+      for (const m of latched) piano.setDown(m, held.has(m));
+      latched.clear();
+    } else if (e.type === 'miss') {
+      for (const m of notes) piano.flash(m, 'miss');
+      synth.bump();
+      const kind = drill.spec.kind;
+      const tell =
+        kind === 'find' ? `That was ${nameIn(e.midi)}.`
+        : kind === 'run' ? (e.index === 0 ? `The scale starts on ${region.id}.` : `${nameIn(e.midi)} is not the next note.`)
+        : kind === 'chord' ? `Those notes are not ${drill.targets[drill.index].label}.`
+        : 'Not that one. <kbd>r</kbd> hears it again.';
+      const hint = e.tries >= (kind === 'ear' ? 3 : 2);
+      say(hint ? `${tell} The lit keys show it.` : tell, 'bad');
+      if (hint) piano.hint(drill.answer());
+    } else if (e.type === 'prompt') {
+      clearTimeout(promptTimer);
+      if (e.kind === 'ear') {
+        // Let the right answer ring before the next question sounds.
+        $('prompt-big').textContent = '✓';
+        promptPending = true;
+        promptTimer = setTimeout(() => playing && present(e), 900);
+      } else present(e);
+    } else if (e.type === 'win') {
+      revealed = award(activity.id, e.stars);
+      playing = false;
+      setTimeout(() => synth.win(homeNote(region.tonic)), 380);
+      winTimer = setTimeout(() => showRegionWin(e), 1300);
+    }
+  }
+  updateDrillHud();
+}
+
+function showDrillIntro() {
+  showCard(
+    `<p class="eyebrow">${region.name}</p>
+     <h2>${activity.title}</h2>
+     ${activity.intro.map((p) => `<p>${p}</p>`).join('')}
+     <div class="row"><button data-go class="primary">Play <kbd>Enter</kbd></button><button data-do="map">Map</button></div>`,
+    () => {
+      synth.unlock();
+      goDrill();
+    },
+  );
+}
+
+// The win card for anything on the map: a mini-game or a key's spire.
+function showRegionWin(e) {
+  const spire = activity.kind === 'spire';
+  const stars = '★'.repeat(e.stars) + '☆'.repeat(3 - e.stars);
+  const next = region.activities.find((a) => !progress.stars[a.id]);
+  const tally = spire
+    ? `${e.moves} moves (par ${level.par}) · ${e.falls} falls.`
+    : e.misses ? `${e.misses} miss${e.misses === 1 ? '' : 'es'}. Three stars need a clean run.` : 'Not one wrong note.';
+  const news = revealed.length
+    ? `<p><b>${region.name} is cleared.</b> The fog lifts from ${revealed.map((r) => `<b>${r.name}</b>`).join(' and ')}: ${revealed.length > 1 ? 'the keys' : 'the key'} a 5th away.</p>`
+    : '';
+  showCard(
+    `<p class="eyebrow">${region.name} · ${activity.title}</p>
+     <h2 class="stars" aria-label="${e.stars} of 3 stars">${stars}</h2>
+     <p class="tally">${tally}</p>
+     <p class="learned">${spire ? level.outro : activity.outro}</p>
+     ${news}
+     <div class="row"><button data-go class="primary">${viaDoor ? 'Back to the village' : next ? `Next: ${next.title}` : 'Back to the map'} <kbd>Enter</kbd></button><button data-do="replay">Play again</button><button data-do="map">Map</button></div>`,
+    () => (viaDoor ? showWorld(region.id) : next ? startActivity(next) : showMap(null)),
+  );
+}
+
+// ── the map ──
+// Pass a key to open on its games, or null for the whole circle.
+function showMap(sel = region ?? mapRegion ?? REGIONS[0]) {
+  mapRegion = sel && isOpen(sel, progress.stars, ALL) ? sel : null;
+  mapMsg = '';
+  renderMap();
+  $('map').hidden = false;
+  $('card').hidden = true;
+  $('levels').hidden = true;
+}
+
+function renderMap() {
+  const S = progress.stars;
+  const open = (r) => isOpen(r, S, ALL);
+  const at = (slot) => {
+    const a = ((slot * 30 - 90) * Math.PI) / 180;
+    return [200 + 150 * Math.cos(a), 200 + 150 * Math.sin(a)].map((n) => n.toFixed(1));
+  };
+  const roads = REGIONS.map((r) => {
+    const n = REGIONS[(r.slot + 1) % 12];
+    const [x1, y1] = at(r.slot);
+    const [x2, y2] = at(n.slot);
+    return `<line class="road${open(r) && open(n) ? ' known' : ''}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+  }).join('');
+  const nodes = REGIONS.map((r) => {
+    const [x, y] = at(r.slot);
+    const o = open(r);
+    const got = r.activities.reduce((n, a) => n + (S[a.id] || 0), 0);
+    const cls = `node${o ? ' open' : ' fog'}${isCleared(r, S) ? ' cleared' : ''}${mapRegion === r ? ' sel' : ''}`;
+    return `<g class="${cls}" data-region="${r.id}" style="--accent:${regionAccent(r)}" tabindex="0" role="button" aria-label="${o ? `${r.name}, ${got} of 15 stars` : 'A key still in the fog'}">
+      <circle cx="${x}" cy="${y}" r="31"/>
+      <text x="${x}" y="${o ? y - 5 : y}">${o ? r.id : '?'}</text>${o ? `<text class="st" x="${x}" y="${Number(y) + 14}">${got}/15 ★</text>` : ''}</g>`;
+  }).join('');
+  const r = mapRegion;
+  const side = r
+    ? `<h3>${r.name}</h3><p>${r.about}. ${r.names.join(' ')}</p>
+       <div class="acts">${r.activities
+         .map((a, i) => {
+           const s = S[a.id] || 0;
+           return `<button class="lvl" data-act="${a.id}"><span class="id"><kbd>${r.names[i]}</kbd></span><span class="t">${a.title}</span><span class="s">${'★'.repeat(s) + '☆'.repeat(3 - s)}</span><span class="c">${a.concept}</span></button>`;
+         })
+         .join('')}</div>
+       <p class="fine">Tap a game, or play its note: ${r.names.slice(0, 5).join(', ')}. Play ${r.names[5]} for the village, ${r.names[6]} for the whole map.</p>`
+    : `<h3>The circle of fifths</h3>
+       <p>Every road on this map is a 5th. Clear a key, and the fog lifts from the keys on either side of it.</p>
+       <p class="fine">Tap a key, or play its keynote.</p>`;
+  $('map-panel').innerHTML = `<h2>The Map</h2>
+    <div class="map-grid"><svg class="circle" viewBox="0 0 400 400" role="group" aria-label="The circle of fifths">${roads}${nodes}
+      <text class="hub" x="200" y="194">circle of</text><text class="hub" x="200" y="214">fifths</text></svg>
+      <div class="map-side">${side}<p id="map-msg">${mapMsg}</p></div></div>
+    <div class="row">${r ? '<button id="map-all">Whole map</button>' : ''}<button id="map-village">The village</button><button id="map-spires">The old spires</button>${playing ? '<button id="map-close">Back to the game <kbd>Esc</kbd></button>' : ''}</div>`;
+  for (const g of $('map-panel').querySelectorAll('.node')) {
+    const pick = () => pickRegion(regionById(g.dataset.region));
+    g.onclick = pick;
+    g.onkeydown = (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), e.stopPropagation(), pick());
+  }
+  for (const b of $('map-panel').querySelectorAll('[data-act]')) {
+    b.onclick = () => {
+      synth.unlock();
+      startActivity(activityById(b.dataset.act));
+    };
+  }
+  $('map-spires').onclick = showLevels;
+  $('map-village').onclick = () => village.ready.then(() => showWorld());
+  if ($('map-all')) $('map-all').onclick = () => showMap(null);
+  if ($('map-close')) $('map-close').onclick = () => ($('map').hidden = true);
+}
+
+function pickRegion(r) {
+  if (isOpen(r, progress.stars, ALL)) return showMap(r);
+  mapMsg = 'That key is still in the fog. Clear a key next to it first.';
+  renderMap();
+}
+
+// A note played while the map is up: a keynote picks a key, then the first
+// five notes of that key pick its games and the seventh steps back out.
+function mapNoteOn(midi) {
+  const pc = mod12(midi);
+  if (!mapRegion) return pickRegion(regionByPc(pc));
+  const degree = mapRegion.scale.findIndex((n) => n.pc === pc);
+  if (degree >= 0 && degree < 5) return startActivity(mapRegion.activities[degree]);
+  if (degree === 5) return showWorld();
+  if (degree === 6) showMap(null);
+}
+
+// ── notes in: from a MIDI keyboard, the key row or the piano on screen ──
+function noteOn(midi) {
+  synth.unlock();
+  held.add(midi);
+  piano.setDown(midi, true);
+  if (!$('help').hidden || !$('levels').hidden) return;
+  if (!$('map').hidden) return mapNoteOn(midi);
+  if (!$('card').hidden) {
+    // Any note presses the card's main button, once the card has had a moment.
+    if (performance.now() - cardAt > 500) $('card-panel').querySelector('[data-go]').click();
+    return;
+  }
+  if (!playing) return;
+  if (mode === 'world') {
+    village.noteOn(midi);
+    village.held(allHeld());
+    return;
+  }
+  if (mode === 'drill') {
+    synth.note(midi, { dur: 0.9 });
+    if (promptPending) return; // nothing to answer until the next question has sounded
+    return applyDrill(drill.spec.kind === 'chord' ? drill.held(allHeld()) : drill.noteOn(midi));
+  }
+  // On a key's spire a note means its nearest stone, so any octave and the
+  // one-octave key row both work. The old spires leap to the exact note.
+  apply(region ? game.toNearest(midi) : game.toMidi(midi));
+}
+
+function noteOff(midi) {
+  held.delete(midi);
+  piano.setDown(midi, latched.has(midi));
+  if (mode === 'drill' && playing && drill.spec.kind === 'chord') applyDrill(drill.held(allHeld()));
+  if (mode === 'world' && playing) village.held(allHeld());
+}
+
+// The piano on screen. In a chord game a tap latches the key, because one
+// mouse pointer cannot hold three.
+function tapDown(midi) {
+  const clear = playing && $('card').hidden && $('map').hidden;
+  const chordGame = clear && mode === 'drill' && drill.spec.kind === 'chord';
+  const chordGate = clear && mode === 'world' && village.nearChordGate();
+  if (!chordGame && !chordGate) return noteOn(midi);
+  synth.unlock();
+  if (latched.delete(midi)) {
+    piano.setDown(midi, held.has(midi));
+  } else {
+    latched.add(midi);
+    piano.setDown(midi, true);
+    // Beside a gate a tap is still a note: it may be a step away instead.
+    if (chordGate) village.noteOn(midi);
+    else synth.note(midi, { dur: 0.9 });
+  }
+  if (chordGate) village.held(allHeld());
+  else applyDrill(drill.held(allHeld()));
+}
+
+function tapUp(midi) {
+  if (held.has(midi)) noteOff(midi);
+}
+
+async function connectMidi(quiet = false) {
+  if (!navigator.requestMIDIAccess) return quiet || say('This browser has no Web MIDI. Chrome and Edge do.', 'bad');
+  try {
+    const access = await navigator.requestMIDIAccess();
+    const hook = () => {
+      let n = 0;
+      for (const input of access.inputs.values()) {
+        n++;
+        input.onmidimessage = onMidi;
+      }
+      $('btn-midi').textContent = n ? `MIDI: ${n}` : 'MIDI: none';
+      return n;
+    };
+    access.onstatechange = hook;
+    const n = hook();
+    if (!quiet) say(n ? 'MIDI keyboard connected. Everything here can be played from it.' : 'No MIDI keyboard found. Plug one in and it will connect.', 'good');
+  } catch {
+    if (!quiet) say('MIDI access was refused.', 'bad');
+  }
+}
+
+function onMidi(m) {
+  const [status, note, vel] = m.data;
+  const kind = status & 0xf0;
+  if (kind === 0x90 && vel > 0) {
+    noteOn(note);
+    // A MIDI note is not a click, so it cannot start the sound by itself.
+    setTimeout(() => synth.state !== 'running' && say('Click or press a key here once to start the sound.', 'bad'), 400);
+  } else if (kind === 0x80 || kind === 0x90) {
+    noteOff(note);
+  }
+}
+
 // ── input ──
-const anyOverlay = () => !$('card').hidden || !$('levels').hidden || !$('help').hidden;
+const anyOverlay = () => !$('card').hidden || !$('levels').hidden || !$('help').hidden || !$('map').hidden;
 
 window.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -365,6 +853,17 @@ window.addEventListener('keydown', (e) => {
     if (key === 'Escape') closeLevels();
     return;
   }
+  if (!$('map').hidden) {
+    if (key === 'Escape') {
+      e.preventDefault();
+      if (playing) $('map').hidden = true;
+      else showMap(null);
+    } else if (KEY_ROW[e.code] !== undefined && !e.repeat) {
+      e.preventDefault();
+      noteOn(KEY_ROW[e.code]);
+    }
+    return;
+  }
   if (!$('card').hidden) {
     if (key === 'Enter' || key === ' ') {
       e.preventDefault();
@@ -372,8 +871,38 @@ window.addEventListener('keydown', (e) => {
     }
     return;
   }
+  if (mode === 'world') {
+    if (key === '?') return showHelp();
+    if (key === 'Escape' || key === 'l') return showMap();
+    if (KEY_ROW[e.code] !== undefined) {
+      e.preventDefault();
+      if (!e.repeat) noteOn(KEY_ROW[e.code]);
+    }
+    return;
+  }
+  if (mode === 'drill') {
+    if (key === '?') return showHelp();
+    if (key === 'Escape') return viaDoor ? showWorld(region.id) : showMap();
+    if (key === 'Backspace') {
+      e.preventDefault();
+      return restart();
+    }
+    if (!playing) return;
+    if (key === 'r') return present(drill.promptEvent());
+    if (KEY_ROW[e.code] !== undefined) {
+      e.preventDefault();
+      if (!e.repeat) noteOn(KEY_ROW[e.code]);
+    }
+    return;
+  }
+  // On a key's spire the A row plays notes too (so `h` is the note A there).
+  if (region && playing && KEY_ROW[e.code] !== undefined) {
+    e.preventDefault();
+    if (!e.repeat) noteOn(KEY_ROW[e.code]);
+    return;
+  }
   if (key === '?' || key === 'h') return showHelp();
-  if (key === 'l') return showLevels();
+  if (key === 'l') return showMap();
   if (key === 'Backspace') {
     e.preventDefault();
     return restart();
@@ -400,6 +929,10 @@ window.addEventListener('keydown', (e) => {
   if (key === '_') return apply(game.key('-')); // Shift+- on some layouts
 });
 
+window.addEventListener('keyup', (e) => {
+  if (KEY_ROW[e.code] !== undefined) noteOff(KEY_ROW[e.code]);
+});
+
 $('palette').addEventListener('click', (e) => {
   const b = e.target.closest('.verb');
   if (!b || !playing) return;
@@ -410,9 +943,10 @@ $('palette').addEventListener('click', (e) => {
   apply(game.move(Number(b.dataset.semis) * dir));
 });
 
-$('btn-listen').onclick = () => playing && apply(game.listen());
+$('btn-listen').onclick = () => playing && (mode === 'drill' ? present(drill.promptEvent()) : apply(game.listen()));
 $('btn-restart').onclick = restart;
-$('btn-levels').onclick = showLevels;
+$('btn-levels').onclick = () => showMap();
+$('btn-world').onclick = () => village.ready.then(() => showWorld());
 $('btn-help').onclick = showHelp;
 $('btn-sound').onclick = () => {
   synth.unlock();
@@ -420,28 +954,12 @@ $('btn-sound').onclick = () => {
   $('btn-sound').textContent = synth.muted ? 'Sound off' : 'Sound on';
   $('btn-sound').setAttribute('aria-pressed', String(!synth.muted));
 };
-$('btn-midi').onclick = async () => {
-  if (!navigator.requestMIDIAccess) return say('This browser has no Web MIDI. Chrome and Edge do.', 'bad');
-  try {
-    const access = await navigator.requestMIDIAccess();
-    const hook = () => {
-      let n = 0;
-      for (const input of access.inputs.values()) {
-        n++;
-        input.onmidimessage = (m) => {
-          const [status, note, vel] = m.data;
-          if ((status & 0xf0) === 0x90 && vel > 0 && playing) apply(game.toMidi(note));
-        };
-      }
-      $('btn-midi').textContent = n ? `MIDI: ${n}` : 'MIDI: none';
-      return n;
-    };
-    access.onstatechange = hook;
-    say(hook() ? 'MIDI keyboard connected. Play a note to leap to it.' : 'No MIDI keyboard found. Plug one in and it will connect.', 'good');
-  } catch {
-    say('MIDI access was refused.', 'bad');
-  }
-};
+$('btn-midi').onclick = () => connectMidi();
+// Reconnect without the button where this browser has already allowed MIDI.
+navigator.permissions
+  ?.query({ name: 'midi' })
+  .then((p) => p.state === 'granted' && connectMidi(true))
+  .catch(() => {});
 
 // Drag to look around.
 let drag = null;
@@ -466,6 +984,17 @@ window.__stepwise = {
   synth,
   goto: (id) => (id === 'well' ? begin(makeWell(1)) : start(LEVELS.findIndex((l) => l.id === id))),
   dismiss: () => $('card-panel').querySelector('[data-go]')?.click(),
+  REGIONS,
+  play: (id, skipIntro = false) => startActivity(activityById(id), skipIntro),
+  map: (id) => showMap(id === undefined ? undefined : id && regionById(id)),
+  noteOn,
+  noteOff,
+  onMidi,
+  village,
+  world: (key) => village.ready.then(() => showWorld(key)),
+  get drill() {
+    return drill;
+  },
   // press('3 m3 -2'): the same path a keyboard takes
   press(tokens) {
     for (const t of tokens.split(' ').filter(Boolean)) apply(game.move(tokenSemis(t)));
@@ -473,6 +1002,12 @@ window.__stepwise = {
   },
   state: () => ({
     level: level?.id,
+    mode,
+    activity: activity?.id ?? null,
+    world: mode === 'world' ? village.state() : null,
+    drill: mode === 'drill' ? { index: drill.index, total: drill.total, misses: drill.misses, won: drill.won, prompt: $('prompt-big').textContent } : null,
+    map: $('map').hidden ? null : { region: mapRegion?.id ?? null, open: REGIONS.filter((r) => isOpen(r, progress.stars, ALL)).map((r) => r.id) },
+    card: $('card').hidden ? null : $('card-panel').querySelector('h2')?.textContent,
     playing,
     pos: game?.pos,
     note: game ? noteName(level.base + game.pos, level.flats) : null,
@@ -486,10 +1021,24 @@ window.__stepwise = {
   }),
 };
 
+// Put the village behind the title card once it has loaded (a spire until then).
+village.ready.then(() => {
+  const key = progress.village ?? 'C';
+  if (mode !== 'spire' || playing || $('card').hidden || !village.has(key)) return;
+  document.body.classList.add('world-on');
+  view.paused = true;
+  $('lvl-id').textContent = regionById(key).name;
+  $('lvl-title').textContent = 'The Village';
+  $('lvl-concept').textContent = '';
+  $('tips').innerHTML = '';
+  village.open(key);
+});
+
 // Put a spire behind the title card.
 index = firstOpen();
 level = LEVELS[index];
 game = new Game(level);
 view.setLevel(level, game);
+chrome();
 buildHud();
 showTitle();

@@ -1,0 +1,442 @@
+// Draws the walking world on a 2D canvas. It animates what world.js decided
+// and decides nothing itself: the rules have already moved the player by the
+// time a hop is shown.
+
+const TILE = 16;
+const PLAYER_TILE = 84;
+const STONE_TILE = 43;
+const SIGN_TILE = 83;
+const FENCE_ACROSS = 81; // bars a path running north-south
+const FENCE_ALONG = 59; // bars a path running east-west
+const FOG = [13, 24, 20];
+const HUES = [48, 22, 340, 285, 205, 165, 110]; // one per scale degree
+
+const ease = (p) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+function loadImage(url) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(`Could not load ${url}`));
+    img.src = url;
+  });
+}
+
+export class Overworld {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.images = {};
+    this.world = null;
+    this.level = null;
+    this.running = false;
+    this.hops = [];
+    this.fx = [];
+    this.fading = new Map(); // gate id -> when it began to open
+    this.doorInfo = () => null;
+    this.last = 0;
+    this.now = 0;
+    this._loop = (ms) => {
+      if (!this.running) return;
+      this.frame(ms);
+      requestAnimationFrame(this._loop);
+    };
+  }
+
+  // project: from ldtk.js. base: the URL the tileset paths are relative to.
+  async load(project, base) {
+    this.project = project;
+    const sets = Object.values(project.tilesets);
+    const imgs = await Promise.all(sets.map((t) => loadImage(new URL(t.rel, base).href)));
+    sets.forEach((t, i) => (this.images[t.uid] = { img: imgs[i], cols: t.cols, name: t.name }));
+    this.town = sets.find((t) => t.name === 'Town')?.uid ?? sets[0].uid;
+    this.dungeon = sets.find((t) => t.name === 'Dungeon')?.uid ?? this.town;
+  }
+
+  setWorld(world, level) {
+    this.world = world;
+    this.level = level;
+    this.hops = [];
+    this.fx = [];
+    this.fading.clear();
+    const here = world.here;
+    this.pos = { x: here.cx, y: here.cy };
+    this.cam = { x: here.cx, y: here.cy };
+    this.face = 1;
+    this.fog = new Float32Array(level.w * level.h).fill(1);
+    this._fogTarget();
+    this.fog.set(this.target);
+  }
+
+  start() {
+    if (this.running) return;
+    this.running = true;
+    this.last = 0;
+    requestAnimationFrame(this._loop);
+  }
+
+  stop() {
+    this.running = false;
+  }
+
+  // Finish every animation at once. For tests, and for a tab in the background.
+  settle() {
+    const here = this.world.here;
+    this.hops = [];
+    this.fx = [];
+    this.fading.clear();
+    this.pos = { x: here.cx, y: here.cy };
+    this.cam = { x: here.cx, y: here.cy };
+    this.fog.set(this.target);
+    this.frame(this.now + 16);
+  }
+
+  play(events) {
+    const nodes = this.world.map.nodes;
+    for (const e of events) {
+      if (e.type === 'step') {
+        this.hops.push({ from: nodes.get(e.from), to: nodes.get(e.to), t0: null });
+        this._fogTarget();
+      } else if (e.type === 'bump') {
+        this.fx.push({ kind: 'shake', t0: this.now, dur: 260 });
+        this.fx.push({ kind: 'emote', text: '?', t0: this.now, dur: 620 });
+      } else if (e.type === 'blocked') {
+        const g = nodes.get(e.gate);
+        this.fx.push({ kind: 'lunge', dx: g.cx - this.world.here.cx, dy: g.cy - this.world.here.cy, t0: this.now, dur: 240 });
+        this.fx.push({ kind: 'rattle', gate: g.id, t0: this.now, dur: 320 });
+      } else if (e.type === 'ring') {
+        this.fx.push({ kind: 'ring', x: this.world.here.cx, y: this.world.here.cy, hue: HUES[this.world.here.degree], t0: this.now, dur: 520 });
+      } else if (e.type === 'open') {
+        const g = nodes.get(e.gate);
+        this.fading.set(g.id, this.now);
+        for (let i = 0; i < 12; i++) this.fx.push({ kind: 'spark', x: g.cx, y: g.cy, a: (i / 12) * Math.PI * 2, t0: this.now, dur: 700 });
+      }
+    }
+  }
+
+  _fogTarget() {
+    const { w, h } = this.level;
+    const seen = this.world.seen();
+    const t = new Float32Array(w * h).fill(1);
+    for (const key of seen) {
+      const [x, y] = key.split(',').map(Number);
+      if (x >= 0 && y >= 0 && x < w && y < h) t[x + y * w] = 0;
+    }
+    // A soft edge: one ring of half fog round what has been seen.
+    const soft = [];
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (t[x + y * w] === 0) continue;
+        let near = false;
+        for (let dy = -1; dy <= 1 && !near; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = x + dx;
+            const ny = y + dy;
+            if (nx >= 0 && ny >= 0 && nx < w && ny < h && t[nx + ny * w] === 0) near = true;
+          }
+        }
+        if (near) soft.push(x + y * w);
+      }
+    }
+    for (const i of soft) t[i] = 0.55;
+    this.target = t;
+  }
+
+  _size() {
+    const c = this.canvas;
+    const dpr = window.devicePixelRatio || 1;
+    const cw = Math.round((c.clientWidth || window.innerWidth) * dpr);
+    const ch = Math.round((c.clientHeight || window.innerHeight) * dpr);
+    if (c.width !== cw || c.height !== ch) {
+      c.width = cw;
+      c.height = ch;
+    }
+    const zoom = clamp(Math.floor(Math.min(cw / dpr / (TILE * 16), ch / dpr / (TILE * 10.5))), 2, 5);
+    this.S = Math.max(2, Math.round(zoom * dpr));
+    this.dpr = dpr;
+  }
+
+  // Where a cell's top-left corner falls on the canvas.
+  _at(cx, cy) {
+    const T = TILE * this.S;
+    return [Math.round((cx - this.cam.x - 0.5) * T + this.canvas.width / 2), Math.round((cy - this.cam.y - 0.5) * T + this.canvas.height * 0.44)];
+  }
+
+  _tile(ts, t, cx, cy, { ox = 0, oy = 0, flip = false, alpha = 1, sx = 1, sy = 1 } = {}) {
+    const { img, cols } = this.images[ts];
+    const T = TILE * this.S;
+    const [x, y] = this._at(cx, cy);
+    const ctx = this.ctx;
+    ctx.globalAlpha = alpha;
+    if (flip || sx !== 1 || sy !== 1) {
+      ctx.save();
+      ctx.translate(x + ox + T / 2, y + oy + T);
+      ctx.scale(flip ? -sx : sx, sy);
+      ctx.drawImage(img, (t % cols) * TILE, Math.floor(t / cols) * TILE, TILE, TILE, -T / 2, -T, T, T);
+      ctx.restore();
+    } else {
+      ctx.drawImage(img, (t % cols) * TILE, Math.floor(t / cols) * TILE, TILE, TILE, x + ox, y + oy, T, T);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  _pill(text, cx, cy, { bg = '#fffdf6', fg = '#1d2a24', scale = 1, oy = 0, border = null } = {}) {
+    const ctx = this.ctx;
+    const T = TILE * this.S;
+    const [x, y] = this._at(cx, cy);
+    const size = Math.round(T * 0.4 * scale);
+    ctx.font = `700 ${size}px system-ui, sans-serif`;
+    const w = Math.max(ctx.measureText(text).width + size * 0.8, size * 1.5);
+    const h = size * 1.45;
+    const px = x + T / 2 - w / 2;
+    const py = y + T / 2 - h / 2 + oy;
+    ctx.beginPath();
+    ctx.roundRect(px, py, w, h, h / 2);
+    ctx.fillStyle = bg;
+    ctx.fill();
+    if (border) {
+      ctx.lineWidth = Math.max(2, this.S * 0.6);
+      ctx.strokeStyle = border;
+      ctx.stroke();
+    }
+    ctx.fillStyle = fg;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x + T / 2, py + h / 2 + size * 0.04);
+  }
+
+  // A speech bubble over a cell, kept inside the canvas.
+  _bubble(text, cx, cy, below = false) {
+    const ctx = this.ctx;
+    const T = TILE * this.S;
+    const [x, y] = this._at(cx, cy);
+    const size = Math.round(clamp(T * 0.24, 13 * this.dpr, 17 * this.dpr));
+    ctx.font = `500 ${size}px system-ui, sans-serif`;
+    const maxW = Math.min(this.canvas.width - 24 * this.dpr, size * 19);
+    const lines = [];
+    let line = '';
+    for (const word of text.split(' ')) {
+      const next = line ? `${line} ${word}` : word;
+      if (ctx.measureText(next).width > maxW && line) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = next;
+      }
+    }
+    lines.push(line);
+    const pad = size * 0.7;
+    const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + pad * 2;
+    const h = lines.length * size * 1.32 + pad * 1.6;
+    const tipX = x + T / 2;
+    const tipY = below ? y + T * 1.08 : y - T * 0.08;
+    const tail = size * 0.6;
+    const bx = clamp(tipX - w / 2, 8 * this.dpr, this.canvas.width - w - 8 * this.dpr);
+    // Keep clear of the top bar and of the piano along the bottom.
+    const by = clamp(below ? tipY + tail : tipY - tail - h, 8 * this.dpr, this.canvas.height - h - 150 * this.dpr);
+    const edge = below ? by : by + h; // the side the tail hangs from
+    const out = below ? -1 : 1;
+    ctx.fillStyle = '#fffdf6';
+    ctx.strokeStyle = '#1d2a24';
+    ctx.lineWidth = Math.max(2, this.S * 0.5);
+    ctx.beginPath();
+    ctx.roundRect(bx, by, w, h, size * 0.6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(tipX - size * 0.5, edge - out);
+    ctx.lineTo(tipX, edge + out * tail);
+    ctx.lineTo(tipX + size * 0.5, edge - out);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillRect(tipX - size * 0.5 + ctx.lineWidth / 2, edge - ctx.lineWidth * (below ? 0.5 : 1), size - ctx.lineWidth, ctx.lineWidth * 1.5);
+    ctx.fillStyle = '#1d2a24';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    lines.forEach((l, i) => ctx.fillText(l, bx + pad, by + pad * 0.8 + i * size * 1.32));
+  }
+
+  frame(ms) {
+    if (!this.world || !this.level) return;
+    const dt = this.last ? Math.min(100, ms - this.last) : 16;
+    this.last = ms;
+    this.now = ms;
+    this._size();
+    const { ctx, canvas, world, level } = this;
+    const T = TILE * this.S;
+    const map = world.map;
+    ctx.imageSmoothingEnabled = false;
+
+    // ── move things along ──
+    let squash = 0;
+    let lift = 0;
+    const hop = this.hops[0];
+    if (hop) {
+      if (hop.t0 === null) hop.t0 = ms;
+      const dur = this.hops.length > 2 ? 90 : 170;
+      const p = clamp((ms - hop.t0) / dur, 0, 1);
+      const q = ease(p);
+      this.pos = { x: hop.from.cx + (hop.to.cx - hop.from.cx) * q, y: hop.from.cy + (hop.to.cy - hop.from.cy) * q };
+      lift = Math.sin(Math.PI * p) * 0.34;
+      if (hop.to.cx !== hop.from.cx) this.face = hop.to.cx > hop.from.cx ? 1 : -1;
+      if (p >= 1) {
+        this.hops.shift();
+        this.pos = { x: hop.to.cx, y: hop.to.cy };
+        this.fx.push({ kind: 'ring', x: hop.to.cx, y: hop.to.cy, hue: HUES[hop.to.degree], t0: ms, dur: 520 });
+        this.fx.push({ kind: 'land', t0: ms, dur: 150 });
+      }
+    }
+    this.fx = this.fx.filter((f) => ms - f.t0 < f.dur);
+    let ox = 0;
+    let oy = 0;
+    for (const f of this.fx) {
+      const p = (ms - f.t0) / f.dur;
+      if (f.kind === 'shake') ox += Math.sin(p * Math.PI * 6) * (1 - p) * T * 0.09;
+      if (f.kind === 'lunge') {
+        ox += f.dx * Math.sin(p * Math.PI) * T * 0.3;
+        oy += f.dy * Math.sin(p * Math.PI) * T * 0.3;
+      }
+      if (f.kind === 'land') squash = Math.sin(p * Math.PI) * 0.16;
+    }
+    const k = 1 - Math.exp(-dt / 140);
+    this.cam.x += (this.pos.x - this.cam.x) * k;
+    this.cam.y += (this.pos.y - this.cam.y) * k;
+    const fk = Math.min(1, dt / 520);
+    for (let i = 0; i < this.fog.length; i++) {
+      const d = this.target[i] - this.fog[i];
+      if (d) this.fog[i] += Math.abs(d) <= fk ? d : Math.sign(d) * fk;
+    }
+
+    // ── draw ──
+    ctx.fillStyle = `rgb(${FOG})`;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const [x0, y0] = this._at(0, 0);
+    const first = { x: Math.max(0, Math.floor(-x0 / T)), y: Math.max(0, Math.floor(-y0 / T)) };
+    const lastCell = { x: Math.min(level.w - 1, Math.floor((canvas.width - x0) / T)), y: Math.min(level.h - 1, Math.floor((canvas.height - y0) / T)) };
+    const inView = (cx, cy) => cx >= first.x && cy >= first.y && cx <= lastCell.x && cy <= lastCell.y;
+    for (const layer of level.layers) {
+      const set = this.images[layer.ts];
+      if (!set) continue;
+      for (const t of layer.tiles) {
+        const cx = t.x / TILE;
+        const cy = t.y / TILE;
+        if (!inView(Math.floor(cx), Math.floor(cy))) continue;
+        ctx.drawImage(set.img, t.sx, t.sy, TILE, TILE, x0 + Math.round(cx * T), y0 + Math.round(cy * T), T, T);
+      }
+    }
+
+    const fogAt = (n) => this.fog[n.cx + n.cy * level.w] ?? 1;
+    for (const n of map.nodes.values()) {
+      if (!inView(n.cx, n.cy)) continue;
+      this._tile(this.town, STONE_TILE, n.cx, n.cy);
+      if (n.hidden && !world.visited.has(n.id)) this._mist(n, ms);
+      if (n.kind === 'gate') {
+        const began = this.fading.get(n.id);
+        const shut = !world.isOpen(n);
+        const alpha = shut ? 1 : began !== undefined ? 1 - clamp((ms - began) / 450, 0, 1) : 0;
+        if (alpha > 0) {
+          const along = n.next.every((x) => x.dir === 'e' || x.dir === 'w');
+          const rattle = this.fx.find((f) => f.kind === 'rattle' && f.gate === n.id);
+          const rx = rattle ? Math.sin(((ms - rattle.t0) / rattle.dur) * Math.PI * 8) * T * 0.05 : 0;
+          this._tile(this.town, along ? FENCE_ALONG : FENCE_ACROSS, n.cx, n.cy, { ox: rx, alpha });
+        } else if (began !== undefined) {
+          this.fading.delete(n.id);
+        }
+      }
+    }
+    for (const t of map.talkers) {
+      if (!inView(t.cx, t.cy)) continue;
+      if (t.kind === 'sign') this._tile(this.town, SIGN_TILE, t.cx, t.cy);
+      else this._tile(this.dungeon, t.tile ?? 85, t.cx, t.cy, { oy: Math.round(Math.sin(ms / 420 + t.cx) * 0.5 + 0.5) * -this.S });
+    }
+
+    // Fog over everything not yet seen.
+    for (let cy = first.y; cy <= lastCell.y; cy++) {
+      for (let cx = first.x; cx <= lastCell.x; cx++) {
+        const a = this.fog[cx + cy * level.w];
+        if (a <= 0.01) continue;
+        ctx.fillStyle = `rgba(${FOG},${(a * 0.94).toFixed(3)})`;
+        ctx.fillRect(x0 + cx * T, y0 + cy * T, T, T);
+      }
+    }
+
+    // Names over the doors that have been seen, and what each gate wants.
+    for (const n of map.nodes.values()) {
+      if (!inView(n.cx, n.cy) || fogAt(n) > 0.3) continue;
+      if (n.kind === 'door') {
+        const info = this.doorInfo(n);
+        if (info) this._pill(info.won ? `${info.title} ★` : info.title, n.cx, n.cy - 3, { scale: 0.62, bg: 'rgba(24,36,30,0.86)', fg: info.won ? '#ffd86b' : '#fffdf6' });
+      }
+      if (n.kind === 'gate' && !world.isOpen(n)) {
+        const text = n.opens === 'chord' ? n.numeral : `★ ${n.needs}`;
+        this._pill(text, n.cx, n.cy, { scale: 0.8, bg: '#b3402e', fg: '#fff', oy: -T * 0.62 });
+      }
+      if (n.kind === 'exit') this._pill(`to ${n.to}`, n.cx, n.cy, { scale: 0.6, bg: 'rgba(24,36,30,0.86)', fg: '#9fdcff', oy: -T * 0.7 });
+    }
+
+    // The ways on from here, each named by the note that takes you there.
+    if (!this.hops.length) {
+      for (const o of world.options()) {
+        if (o.shut) continue;
+        const bob = Math.round(Math.sin(ms / 300 + o.node.cx + o.node.cy) * this.S * 0.6);
+        if (o.known) this._pill(o.node.name, o.node.cx, o.node.cy, { oy: bob, border: `hsl(${HUES[o.node.degree]} 80% 55%)` });
+        else this._pill('?', o.node.cx, o.node.cy, { oy: bob, bg: '#dfe6ea', fg: '#5b6b72' });
+      }
+    }
+
+    for (const f of this.fx) {
+      const p = (ms - f.t0) / f.dur;
+      if (f.kind === 'ring') {
+        const [x, y] = this._at(f.x, f.y);
+        ctx.strokeStyle = `hsla(${f.hue} 90% 68% / ${(1 - p).toFixed(3)})`;
+        ctx.lineWidth = this.S * (1.6 - p);
+        ctx.beginPath();
+        ctx.ellipse(x + T / 2, y + T * 0.62, T * (0.3 + p * 0.55), T * (0.2 + p * 0.36), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (f.kind === 'spark') {
+        const [x, y] = this._at(f.x, f.y);
+        const r = T * (0.2 + p * 0.9);
+        ctx.fillStyle = `rgba(255,226,130,${(1 - p).toFixed(3)})`;
+        const s = this.S * 1.5;
+        ctx.fillRect(Math.round(x + T / 2 + Math.cos(f.a) * r - s / 2), Math.round(y + T / 2 + Math.sin(f.a) * r - s / 2), s, s);
+      }
+    }
+
+    // The player: a shadow that shrinks as they leave the ground.
+    const [px, py] = this._at(this.pos.x, this.pos.y);
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(px + T / 2 + ox, py + T * 0.9 + oy, T * (0.3 - lift * 0.22), T * (0.11 - lift * 0.08), 0, 0, Math.PI * 2);
+    ctx.fill();
+    const idle = this.hops.length ? 0 : Math.round(Math.sin(ms / 380) * 0.5 + 0.5) * -this.S;
+    this._tile(this.dungeon, PLAYER_TILE, this.pos.x, this.pos.y, { ox, oy: oy + idle - lift * T - T * 0.12, flip: this.face < 0, sx: 1 + squash, sy: 1 - squash });
+    const emote = this.fx.find((f) => f.kind === 'emote');
+    if (emote) this._pill(emote.text, this.pos.x, this.pos.y, { scale: 0.8, oy: -T * (0.95 + ((ms - emote.t0) / emote.dur) * 0.2), bg: '#1d2a24', fg: '#fff' });
+
+    // Whoever is speaking.
+    if (!this.hops.length) {
+      const talk = world.talk();
+      if (talk) {
+        const from = map.nodes.get(talk.from) ?? map.talkers.find((t) => t.id === talk.from);
+        // A speaker to the south talks from below, so the bubble never covers the player.
+        const below = from.cy > world.here.cy;
+        this._bubble(talk.text, from.cx, from.cy - (talk.kind === 'gate' && !below ? 0.75 : 0), below);
+      }
+    }
+  }
+
+  _mist(n, ms) {
+    const ctx = this.ctx;
+    const T = TILE * this.S;
+    const [x, y] = this._at(n.cx, n.cy);
+    for (let i = 0; i < 3; i++) {
+      const a = ms / 900 + i * 2.1 + n.cx;
+      ctx.fillStyle = 'rgba(236,244,248,0.42)';
+      ctx.beginPath();
+      ctx.ellipse(x + T / 2 + Math.cos(a) * T * 0.16, y + T / 2 + Math.sin(a * 1.3) * T * 0.1, T * 0.36, T * 0.24, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}

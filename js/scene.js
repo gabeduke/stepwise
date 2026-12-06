@@ -114,7 +114,7 @@ export class View {
     window.addEventListener('resize', () => this.resize());
     this._loadAssets();
     const loop = (ms) => {
-      this.frame(ms / 1000);
+      if (!this.paused) this.frame(ms / 1000);
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);

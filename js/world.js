@@ -1,0 +1,291 @@
+// The walking world: rules only. A village is a set of stepping stones; you
+// stand on one and play the note of a neighbouring stone to step onto it.
+//
+// The notes are not written on the map. They follow from where a stone lies:
+// east is one step up the scale, west one step down, north a third up, south a
+// third down, counted from the keynote under the Start. So a stone's four
+// neighbours always carry four different notes, and a village drawn for one key
+// plays in any other.
+//
+// Pure: notes in, events out. The view animates them and decides nothing.
+
+const mod = (n, m) => ((n % m) + m) % m;
+
+export const GAMES = ['find', 'run', 'chord', 'ear', 'spire'];
+export const DIRS = [
+  { dir: 'e', dx: 1, dy: 0 },
+  { dir: 'w', dx: -1, dy: 0 },
+  { dir: 'n', dx: 0, dy: -1 },
+  { dir: 's', dx: 0, dy: 1 },
+];
+// Scale degrees (0 = keynote) of the three chords a gate can ask for.
+const CHORDS = { 1: [0, 2, 4], 4: [3, 5, 0], 5: [4, 6, 1] };
+const NUMERAL = { 1: 'I', 4: 'IV', 5: 'V' };
+const NODE_KINDS = { Start: 'stone', Stone: 'stone', Door: 'door', Gate: 'gate', Exit: 'exit' };
+const TALKERS = new Set(['Sign', 'Villager']);
+const cell = (x, y) => `${x},${y}`;
+
+// level: one level from ldtk.js. scale: the key's seven notes, [{ pc, name }].
+export function buildMap(level, scale, key = level.fields.key) {
+  const start = level.entities.find((e) => e.kind === 'Start');
+  const sx = start?.cx ?? 0;
+  const sy = start?.cy ?? 0;
+  const fill = (text) =>
+    String(text ?? '')
+      .replace(/\{key\}/g, key)
+      .replace(/\{([1-7])\}/g, (_, d) => scale[d - 1].name);
+
+  const nodes = new Map();
+  const byCell = new Map();
+  const talkers = [];
+  const clashes = [];
+  for (const e of level.entities) {
+    const f = e.fields;
+    if (TALKERS.has(e.kind)) {
+      talkers.push({ id: e.id, kind: e.kind.toLowerCase(), cx: e.cx, cy: e.cy, tile: f.tile ?? null, text: fill(f.text) });
+      continue;
+    }
+    const kind = NODE_KINDS[e.kind];
+    if (!kind) continue;
+    const degree = mod(e.cx - sx + 2 * (sy - e.cy), 7);
+    const node = {
+      id: e.id,
+      kind,
+      cx: e.cx,
+      cy: e.cy,
+      degree,
+      pc: scale[degree].pc,
+      name: scale[degree].name,
+      hidden: kind === 'stone' && !!f.hidden,
+      start: e.kind === 'Start',
+    };
+    if (kind === 'door') node.game = String(f.game ?? '').toLowerCase();
+    if (kind === 'exit') node.to = f.to ?? '';
+    if (kind === 'gate') {
+      node.opens = String(f.opens ?? 'Wins').toLowerCase() === 'chord' ? 'chord' : 'wins';
+      node.needs = f.needs ?? 1;
+      node.chord = f.chord ?? 1;
+      const degs = CHORDS[node.chord];
+      if (node.opens === 'chord' && degs) {
+        node.chordPcs = degs.map((d) => scale[d].pc);
+        node.chordNames = degs.map((d) => scale[d].name);
+        node.numeral = NUMERAL[node.chord];
+      }
+      node.text = fill(f.text);
+    }
+    const at = cell(e.cx, e.cy);
+    if (byCell.has(at)) clashes.push(at);
+    nodes.set(node.id, node);
+    byCell.set(at, node);
+  }
+  for (const n of nodes.values()) {
+    n.next = [];
+    for (const d of DIRS) {
+      const other = byCell.get(cell(n.cx + d.dx, n.cy + d.dy));
+      if (other) n.next.push({ dir: d.dir, id: other.id });
+    }
+  }
+  return { key, id: level.id, w: level.w, h: level.h, nodes, byCell, talkers, start: start?.id ?? null, clashes, scale };
+}
+
+// The stones you could reach from the start. `passable(gate)` says whether a
+// gate can be walked through.
+function reach(map, passable) {
+  const seen = new Set();
+  if (!map.start) return seen;
+  const queue = [map.start];
+  seen.add(map.start);
+  while (queue.length) {
+    const n = map.nodes.get(queue.shift());
+    for (const { id } of n.next) {
+      if (seen.has(id)) continue;
+      const o = map.nodes.get(id);
+      if (o.kind === 'gate' && !passable(o)) continue;
+      seen.add(id);
+      queue.push(id);
+    }
+  }
+  return seen;
+}
+
+// What is wrong with a map, as sentences. Empty means it can be played
+// through, from a controller alone, without getting stuck.
+export function validate(map, { keys = null, games = GAMES } = {}) {
+  const out = [];
+  const where = (n) => `${n.kind} at ${n.cx},${n.cy}`;
+  if (!map.start) return ['There is no Start.'];
+  for (const c of map.clashes) out.push(`Two stones share the cell ${c}.`);
+
+  for (const n of map.nodes.values()) {
+    const notes = n.next.map((x) => map.nodes.get(x.id).pc);
+    if (new Set(notes).size !== notes.length || notes.includes(n.pc)) {
+      out.push(`The ${where(n)} has two ways out with the same note.`);
+    }
+    if (n.kind === 'door') {
+      if (!games.includes(n.game)) out.push(`The ${where(n)} opens no known game ("${n.game}").`);
+      if (n.next.length !== 1) out.push(`The ${where(n)} must be a dead end, so walking past never opens it.`);
+    }
+    if (n.kind === 'exit') {
+      if (keys && !keys.includes(n.to)) out.push(`The ${where(n)} leads to no known key ("${n.to}").`);
+      if (n.next.length !== 1) out.push(`The ${where(n)} must be a dead end.`);
+    }
+    if (n.kind === 'gate') {
+      if (n.next.length !== 2) out.push(`The ${where(n)} must stand between exactly two stones.`);
+      if (n.opens === 'chord' && !n.chordPcs) out.push(`The ${where(n)} asks for a chord that is not I, IV or V.`);
+      if (n.opens === 'chord' && n.chordPcs) {
+        // Holding the chord a note at a time must never walk you away from it.
+        const before = reach(map, (g) => g.id !== n.id);
+        for (const { id } of n.next) {
+          if (!before.has(id)) continue;
+          const side = map.nodes.get(id);
+          for (const x of side.next) {
+            const o = map.nodes.get(x.id);
+            if (o.id !== n.id && n.chordPcs.includes(o.pc)) {
+              out.push(`Beside the ${where(n)}, the stone at ${side.cx},${side.cy} leads to ${o.name}, a note of the gate's own chord.`);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Play it in order: a gate that counts wins opens once enough games are in reach.
+  let wins = 0;
+  let seen = new Set();
+  for (let round = 0; round <= map.nodes.size; round++) {
+    seen = reach(map, (g) => g.opens === 'chord' || g.needs <= wins);
+    const found = new Set([...seen].map((id) => map.nodes.get(id)).filter((n) => n.kind === 'door').map((n) => n.game));
+    if (found.size === wins) break;
+    wins = found.size;
+  }
+  for (const n of map.nodes.values()) {
+    if (!seen.has(n.id)) out.push(`The ${where(n)} can never be reached.`);
+  }
+  return out;
+}
+
+export class World {
+  // saved: { at, visited: [ids], open: [ids] } from an earlier visit. wins:
+  // how many of this key's games have been won.
+  constructor(map, { saved = null, wins = 0 } = {}) {
+    this.map = map;
+    this.wins = wins;
+    const has = (id) => map.nodes.has(id);
+    this.at = saved && has(saved.at) ? saved.at : map.start;
+    this.visited = new Set((saved?.visited ?? []).filter(has));
+    this.open = new Set((saved?.open ?? []).filter(has));
+    this.visited.add(this.at);
+    this.setWins(wins);
+  }
+
+  get here() {
+    return this.map.nodes.get(this.at);
+  }
+
+  snapshot() {
+    return { at: this.at, visited: [...this.visited], open: [...this.open] };
+  }
+
+  isOpen(node) {
+    return node.kind !== 'gate' || this.open.has(node.id);
+  }
+
+  // The stones one step away, with what the player may know of them.
+  options() {
+    return this.here.next.map(({ dir, id }) => {
+      const node = this.map.nodes.get(id);
+      return { dir, node, shut: !this.isOpen(node), known: !node.hidden || this.visited.has(id) };
+    });
+  }
+
+  // A shut gate beside the player, if any.
+  gateHere() {
+    return this.options().find((o) => o.shut)?.node ?? null;
+  }
+
+  // Games won elsewhere open the gates that were counting them.
+  setWins(wins) {
+    this.wins = wins;
+    const events = [];
+    for (const n of this.map.nodes.values()) {
+      if (n.kind === 'gate' && n.opens === 'wins' && n.needs <= wins && !this.open.has(n.id)) {
+        this.open.add(n.id);
+        events.push({ type: 'open', gate: n.id, by: 'wins' });
+      }
+    }
+    return events;
+  }
+
+  // One note played, in any octave.
+  noteOn(midi) {
+    const pc = mod(midi, 12);
+    const here = this.here;
+    if (pc === here.pc) return [{ type: 'ring', midi }];
+    const o = this.options().find((x) => x.node.pc === pc);
+    // Beside a shut chord gate, a note of its chord is the chord being built.
+    const gate = this.gateHere();
+    if (gate?.chordPcs?.includes(pc) && (!o || o.shut)) return [{ type: 'tone', midi, gate: gate.id }];
+    if (!o) return [{ type: 'bump', midi }];
+    if (o.shut) return [{ type: 'blocked', midi, gate: o.node.id, dir: o.dir }];
+    const first = !this.visited.has(o.node.id);
+    this.at = o.node.id;
+    this.visited.add(this.at);
+    const events = [{ type: 'step', from: here.id, to: o.node.id, dir: o.dir, midi, first }];
+    if (o.node.kind === 'door') events.push({ type: 'enter', door: o.node.id, game: o.node.game });
+    if (o.node.kind === 'exit') events.push({ type: 'exit', to: o.node.to });
+    return events;
+  }
+
+  // The notes held down right now. Opens a chord gate beside the player.
+  held(midis) {
+    const pcs = new Set(midis.map((m) => mod(m, 12)));
+    if (pcs.size < 3) return [];
+    const events = [];
+    for (const o of this.options()) {
+      const g = o.node;
+      if (!o.shut || g.opens !== 'chord' || !g.chordPcs) continue;
+      if (pcs.size === g.chordPcs.length && g.chordPcs.every((p) => pcs.has(p))) {
+        this.open.add(g.id);
+        events.push({ type: 'open', gate: g.id, by: 'chord', midis: [...midis] });
+      }
+    }
+    return events;
+  }
+
+  // What the player is being told where they stand: a shut gate first, then
+  // the nearest sign or villager within a step.
+  talk() {
+    const here = this.here;
+    const g = this.gateHere();
+    if (g) return { from: g.id, kind: 'gate', text: g.text || gateText(g, this) };
+    let best = null;
+    for (const t of this.map.talkers) {
+      const dx = Math.abs(t.cx - here.cx);
+      const dy = Math.abs(t.cy - here.cy);
+      if (dx > 1 || dy > 1) continue;
+      const d = dx + dy;
+      if (!best || d < best.d) best = { d, t };
+    }
+    return best ? { from: best.t.id, kind: best.t.kind, text: best.t.text } : null;
+  }
+
+  // The cells the fog has lifted from: everything near a stone stood on.
+  seen(radius = 4) {
+    const out = new Set();
+    for (const id of this.visited) {
+      const n = this.map.nodes.get(id);
+      for (let dy = -radius; dy <= radius; dy++) {
+        for (let dx = -radius; dx <= radius; dx++) {
+          if (dx * dx + dy * dy <= radius * radius + 1) out.add(cell(n.cx + dx, n.cy + dy));
+        }
+      }
+    }
+    return out;
+  }
+}
+
+function gateText(g, world) {
+  if (g.opens === 'chord') return `Hold the ${g.numeral} chord: ${g.chordNames.join(', ')} together.`;
+  const left = g.needs - world.wins;
+  return left === 1 ? 'Win one more game in this village to open the gate.' : `Win ${left} more games in this village to open the gate.`;
+}
