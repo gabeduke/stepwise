@@ -6,7 +6,7 @@ import { INTERVALS, isNatural, mod12, noteName, pcName } from './theory.js';
 import { View } from './scene.js';
 import { Synth } from './audio.js';
 import { Drill } from './drills.js';
-import { Piano } from './piano.js';
+import { Piano, noteLabels } from './piano.js';
 import { REGIONS, activityById, isCleared, isOpen, regionById, regionByPc } from './regions.js';
 import { Village } from './village.js';
 import { MidiNotes, listensTo } from './midi.js';
@@ -45,8 +45,30 @@ const KEY_ROW = { KeyA: 60, KeyW: 61, KeyS: 62, KeyE: 63, KeyD: 64, KeyF: 65, Ke
 const piano = new Piano($('piano'), {
   onDown: tapDown,
   onUp: tapUp,
-  keyHints: Object.fromEntries(Object.entries(KEY_ROW).map(([code, midi]) => [midi, code.slice(3)])),
 });
+
+// The piano's keys show the notes' names in the key being played, or which
+// laptop key plays each one. `n` or the Labels button swaps them; the choice is kept.
+const LABELS = 'stepwise.labels';
+const LAPTOP_LABELS = Object.fromEntries(Object.entries(KEY_ROW).map(([code, midi]) => [midi, { lines: [code.slice(3)] }]));
+let labelKind = 'notes';
+try {
+  if (localStorage.getItem(LABELS) === 'laptop') labelKind = 'laptop';
+} catch {}
+
+function labelPiano() {
+  const laptop = labelKind === 'laptop';
+  piano.setLabels(laptop ? LAPTOP_LABELS : noteLabels(piano.low, piano.high, region?.scale), labelKind);
+  $('btn-labels').textContent = laptop ? 'Labels: A S D' : 'Labels: notes';
+}
+
+function toggleLabels() {
+  labelKind = labelKind === 'laptop' ? 'notes' : 'laptop';
+  try {
+    localStorage.setItem(LABELS, labelKind);
+  } catch {}
+  labelPiano();
+}
 
 // ── progress ──
 function loadProgress() {
@@ -336,7 +358,7 @@ function closeLevels() {
 function showHelp() {
   $('help-panel').innerHTML = `<h2>How to play</h2>
     <p><b>In the village</b> every stone is a note. Play the note of a stone beside you to step onto it: east is a step up the scale, west a step down, north a third up, south a third down. Hold a chord to open a chord gate. Doors lead to the games.</p>
-    <p><b>In a key's games</b> you play notes: on a MIDI keyboard, on the piano on screen, or on the <kbd>A</kbd> row (<kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> are the white keys from middle C, <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> the black). <kbd>r</kbd> hears the clue again, <kbd>Esc</kbd> opens the map.</p>
+    <p><b>In a key's games</b> you play notes: on a MIDI keyboard, on the piano on screen, or on the <kbd>A</kbd> row (<kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> are the white keys from middle C, <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> the black). <kbd>r</kbd> hears the clue again, <kbd>n</kbd> switches the piano's labels between note names and laptop keys, <kbd>Esc</kbd> opens the map.</p>
     <p>A MIDI keyboard also drives the map and the cards: play the note shown beside a choice, or any note to press the main button.</p>
     <p><b>On a spire</b> each stone is one semitone and you move by interval, named the way musicians name it. Playing a note leaps to it.</p>
     <table>
@@ -489,6 +511,7 @@ function chrome() {
   document.body.classList.toggle('keys-on', !!region);
   document.body.classList.toggle('drill-on', mode === 'drill');
   $('piano').hidden = !region;
+  if (region) labelPiano();
   $('prompt').hidden = mode !== 'drill';
   $('lbl-moves').textContent = mode === 'drill' ? 'done' : 'moves';
   $('lbl-falls').textContent = mode === 'drill' ? 'misses' : 'falls';
@@ -878,6 +901,7 @@ window.addEventListener('keydown', (e) => {
     }
     return;
   }
+  if (region && key === 'n') return toggleLabels();
   if (mode === 'world') {
     if (key === '?') return showHelp();
     if (key === 'Escape' || key === 'l') return showMap();
@@ -962,6 +986,7 @@ $('btn-sound').onclick = () => {
   $('btn-sound').setAttribute('aria-pressed', String(!synth.muted));
 };
 $('btn-midi').onclick = () => connectMidi();
+$('btn-labels').onclick = toggleLabels;
 // Reconnect without the button where this browser has already allowed MIDI.
 navigator.permissions
   ?.query({ name: 'midi' })

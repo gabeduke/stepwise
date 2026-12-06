@@ -1,11 +1,30 @@
 // A tap piano, C3 to C5: the same two octaves a 25-key controller has.
 // It reports presses and shows state; it decides nothing.
 
+import { FLATS, SHARPS, mod12 } from './theory.js';
+
 const BLACK = [1, 3, 6, 8, 10];
-const isBlack = (midi) => BLACK.includes(((midi % 12) + 12) % 12);
+const isBlack = (midi) => BLACK.includes(mod12(midi));
+
+// What each key says when the piano shows note names, for a key's scale
+// ([{ name, pc }], spelled as the key spells it). A scale note gets its name
+// in the key: F♯ in G major, B♭ in F major. A black key outside the scale
+// shows both its names, sharp over flat. Every C also carries its octave,
+// so middle C reads C4.
+export function noteLabels(low, high, scale = []) {
+  const out = {};
+  for (let m = low; m <= high; m++) {
+    const pc = mod12(m);
+    const own = scale.find((n) => n.pc === pc)?.name;
+    const lines = own ? [own] : isBlack(m) ? [SHARPS[pc], FLATS[pc]] : [SHARPS[pc]];
+    if (lines[0] === 'C') lines[0] = `C${Math.floor(m / 12) - 1}`;
+    out[m] = { lines, inScale: !!own };
+  }
+  return out;
+}
 
 export class Piano {
-  constructor(el, { low = 48, high = 72, onDown = () => {}, onUp = () => {}, keyHints = {} } = {}) {
+  constructor(el, { low = 48, high = 72, onDown = () => {}, onUp = () => {} } = {}) {
     this.el = el;
     this.low = low;
     this.high = high;
@@ -26,7 +45,6 @@ export class Piano {
         key.style.width = `${w}%`;
         if (m === 60) key.classList.add('middle');
       }
-      if (keyHints[m]) key.innerHTML = `<i>${keyHints[m]}</i>`;
       el.appendChild(key);
       this.keys.set(m, key);
     }
@@ -48,6 +66,20 @@ export class Piano {
     window.addEventListener('pointerup', lift);
     window.addEventListener('pointercancel', lift);
     el.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  // Write on the keys: { midi: { lines: [...], inScale } }, with 'notes' or
+  // 'laptop' saying which kind of label it is. Keys not named are left blank.
+  setLabels(labels, kind) {
+    for (const [m, key] of this.keys) {
+      key.querySelector('i')?.remove();
+      const label = labels[m];
+      if (!label) continue;
+      const i = document.createElement('i');
+      i.className = `${kind}${label.inScale === false ? ' off' : ''}`;
+      for (const line of label.lines) i.appendChild(document.createElement('span')).textContent = line;
+      key.appendChild(i);
+    }
   }
 
   // Every key with one of these pitch classes.
