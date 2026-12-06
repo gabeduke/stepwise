@@ -1,0 +1,551 @@
+{
+  "generator": "tools/blender/build_assets.py (Blender, headless)",
+  "space": "glTF: +Y up, right-handed; sizes are x,y,z in scene units; the Tuner faces +Z",
+  "files": [
+    {
+      "file": "tuner.glb",
+      "bytes": 72204,
+      "triangles": 1072,
+      "objects": [
+        "Body",
+        "Head",
+        "Lantern",
+        "Scarf"
+      ],
+      "size": [
+        1.5972,
+        1.6,
+        1.2449
+      ],
+      "min": [
+        -0.7668,
+        0.0,
+        -0.6502
+      ],
+      "max": [
+        0.8304,
+        1.6,
+        0.5946
+      ],
+      "materials": [
+        "CloakMustard",
+        "LiningIndigo",
+        "BootBrown",
+        "CloakMustardDark",
+        "MittenIvory",
+        "FaceIvory",
+        "EyeIndigo",
+        "Blush",
+        "HairBrown",
+        "StaffIvory",
+        "ForkGold",
+        "GlowCyan",
+        "ScarfTeal"
+      ],
+      "emissive_materials": [
+        {
+          "name": "GlowCyan",
+          "emissiveFactor": [
+            0.041,
+            1,
+            0.8992
+          ],
+          "emissiveStrength": 1.526517853444659
+        }
+      ],
+      "notes": "Faces +Z, feet at y=0. Body/Head/Scarf/Lantern are sibling root nodes; Head and Scarf pivot at the neck, Lantern pivots at the grip. Glow material: GlowCyan.",
+      "object_details": [
+        {
+          "name": "Body",
+          "origin": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            1.2617,
+            0.79,
+            1.1114
+          ],
+          "min": [
+            -0.5168,
+            0.0,
+            -0.5168
+          ],
+          "max": [
+            0.745,
+            0.79,
+            0.5946
+          ],
+          "triangles": 276,
+          "materials": [
+            "CloakMustard",
+            "LiningIndigo",
+            "BootBrown",
+            "CloakMustardDark",
+            "MittenIvory"
+          ]
+        },
+        {
+          "name": "Head",
+          "origin": [
+            0,
+            0.62,
+            0
+          ],
+          "size": [
+            0.84,
+            1.0433,
+            0.79
+          ],
+          "min": [
+            -0.42,
+            0.55,
+            -0.42
+          ],
+          "max": [
+            0.42,
+            1.5933,
+            0.37
+          ],
+          "triangles": 480,
+          "materials": [
+            "CloakMustard",
+            "LiningIndigo",
+            "FaceIvory",
+            "EyeIndigo",
+            "Blush",
+            "HairBrown"
+          ]
+        },
+        {
+          "name": "Lantern",
+          "origin": [
+            0.66,
+            0.51,
+            0.25
+          ],
+          "size": [
+            0.3407,
+            1.6,
+            0.1472
+          ],
+          "min": [
+            0.4896,
+            0.0,
+            0.1764
+          ],
+          "max": [
+            0.8304,
+            1.6,
+            0.3236
+          ],
+          "triangles": 120,
+          "materials": [
+            "StaffIvory",
+            "ForkGold",
+            "GlowCyan"
+          ]
+        },
+        {
+          "name": "Scarf",
+          "origin": [
+            0,
+            0.62,
+            0
+          ],
+          "size": [
+            1.2018,
+            0.5963,
+            1.0852
+          ],
+          "min": [
+            -0.7668,
+            0.1237,
+            -0.6502
+          ],
+          "max": [
+            0.435,
+            0.72,
+            0.435
+          ],
+          "triangles": 196,
+          "materials": [
+            "ScarfTeal"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "bell.glb",
+      "bytes": 80744,
+      "triangles": 1156,
+      "objects": [
+        "Bell",
+        "Frame"
+      ],
+      "size": [
+        2.1568,
+        2.4291,
+        0.8671
+      ],
+      "min": [
+        -1.0821,
+        0.0,
+        -0.4323
+      ],
+      "max": [
+        1.0748,
+        2.4291,
+        0.4349
+      ],
+      "materials": [
+        "BellBronze",
+        "BellGold",
+        "StoneDark",
+        "StoneMid",
+        "StoneLight",
+        "WoodBrown",
+        "Moss"
+      ],
+      "emissive_materials": [],
+      "notes": "Bell node origin is the hanging pivot; swing it about its local X axis (through the arch).",
+      "object_details": [
+        {
+          "name": "Bell",
+          "origin": [
+            0,
+            1.91,
+            0
+          ],
+          "size": [
+            0.84,
+            0.885,
+            0.84
+          ],
+          "min": [
+            -0.42,
+            1.025,
+            -0.42
+          ],
+          "max": [
+            0.42,
+            1.91,
+            0.42
+          ],
+          "triangles": 328,
+          "materials": [
+            "BellBronze",
+            "BellGold"
+          ]
+        },
+        {
+          "name": "Frame",
+          "origin": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            2.1568,
+            2.4291,
+            0.8671
+          ],
+          "min": [
+            -1.0821,
+            0.0,
+            -0.4323
+          ],
+          "max": [
+            1.0748,
+            2.4291,
+            0.4349
+          ],
+          "triangles": 828,
+          "materials": [
+            "StoneDark",
+            "StoneMid",
+            "StoneLight",
+            "WoodBrown",
+            "Moss"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "rocks.glb",
+      "bytes": 126924,
+      "triangles": 1454,
+      "objects": [
+        "Rock1",
+        "Rock2",
+        "Rock3",
+        "Rock4",
+        "Rock5"
+      ],
+      "size": [
+        4.6434,
+        3.4239,
+        3.9235
+      ],
+      "min": [
+        -2.3217,
+        -1.7119,
+        -1.9618
+      ],
+      "max": [
+        2.3217,
+        1.7119,
+        1.9618
+      ],
+      "materials": [
+        "StoneLight",
+        "StoneMid",
+        "StoneDark",
+        "Moss",
+        "MossLight"
+      ],
+      "emissive_materials": [],
+      "notes": "All five rocks sit at the origin, each centred on its own bounding box.",
+      "object_details": [
+        {
+          "name": "Rock1",
+          "origin": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            2.2132,
+            1.8361,
+            1.9633
+          ],
+          "min": [
+            -1.1066,
+            -0.9181,
+            -0.9816
+          ],
+          "max": [
+            1.1066,
+            0.9181,
+            0.9816
+          ],
+          "triangles": 286,
+          "materials": [
+            "StoneLight",
+            "StoneMid",
+            "StoneDark",
+            "Moss",
+            "MossLight"
+          ]
+        },
+        {
+          "name": "Rock2",
+          "origin": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            2.6543,
+            2.2005,
+            2.1403
+          ],
+          "min": [
+            -1.3272,
+            -1.1002,
+            -1.0701
+          ],
+          "max": [
+            1.3272,
+            1.1002,
+            1.0701
+          ],
+          "triangles": 256,
+          "materials": [
+            "StoneLight",
+            "StoneMid",
+            "StoneDark",
+            "Moss",
+            "MossLight"
+          ]
+        },
+        {
+          "name": "Rock3",
+          "origin": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            3.1414,
+            2.814,
+            2.8486
+          ],
+          "min": [
+            -1.5707,
+            -1.407,
+            -1.4243
+          ],
+          "max": [
+            1.5707,
+            1.407,
+            1.4243
+          ],
+          "triangles": 314,
+          "materials": [
+            "StoneLight",
+            "StoneMid",
+            "StoneDark",
+            "Moss",
+            "MossLight"
+          ]
+        },
+        {
+          "name": "Rock4",
+          "origin": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            3.7558,
+            2.8609,
+            2.7562
+          ],
+          "min": [
+            -1.8779,
+            -1.4304,
+            -1.3781
+          ],
+          "max": [
+            1.8779,
+            1.4304,
+            1.3781
+          ],
+          "triangles": 270,
+          "materials": [
+            "StoneLight",
+            "StoneMid",
+            "StoneDark",
+            "Moss",
+            "MossLight"
+          ]
+        },
+        {
+          "name": "Rock5",
+          "origin": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            4.6434,
+            3.4239,
+            3.9235
+          ],
+          "min": [
+            -2.3217,
+            -1.7119,
+            -1.9618
+          ],
+          "max": [
+            2.3217,
+            1.7119,
+            1.9618
+          ],
+          "triangles": 328,
+          "materials": [
+            "StoneLight",
+            "StoneMid",
+            "StoneDark",
+            "Moss",
+            "MossLight"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "crystal.glb",
+      "bytes": 5740,
+      "triangles": 48,
+      "objects": [
+        "Crystal"
+      ],
+      "size": [
+        0.6958,
+        0.9,
+        0.6321
+      ],
+      "min": [
+        -0.3158,
+        -0.45,
+        -0.2482
+      ],
+      "max": [
+        0.38,
+        0.45,
+        0.384
+      ],
+      "materials": [
+        "CrystalCyan",
+        "CrystalCyanDeep"
+      ],
+      "emissive_materials": [
+        {
+          "name": "CrystalCyan",
+          "emissiveFactor": [
+            0.1351,
+            0.6726,
+            0.6726
+          ],
+          "emissiveStrength": 1.0
+        },
+        {
+          "name": "CrystalCyanDeep",
+          "emissiveFactor": [
+            0.0242,
+            0.3879,
+            0.5133
+          ],
+          "emissiveStrength": 1.0
+        }
+      ],
+      "notes": "Origin at the centre of the main stone; three small shards orbit it in the same mesh.",
+      "object_details": [
+        {
+          "name": "Crystal",
+          "origin": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.6958,
+            0.9,
+            0.6321
+          ],
+          "min": [
+            -0.3158,
+            -0.45,
+            -0.2482
+          ],
+          "max": [
+            0.38,
+            0.45,
+            0.384
+          ],
+          "triangles": 48,
+          "materials": [
+            "CrystalCyan",
+            "CrystalCyanDeep"
+          ]
+        }
+      ]
+    }
+  ],
+  "preview": {
+    "file": "preview.png",
+    "bytes": 1049939
+  }
+}

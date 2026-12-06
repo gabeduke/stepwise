@@ -1,0 +1,4 @@
+.DS_Store
+node_modules/
+# Blender build logs and test renders: regenerated, and the log holds local paths
+tools/blender/_debug/

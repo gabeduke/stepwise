@@ -1,0 +1,11 @@
+{
+  "name": "stepwise",
+  "version": "0.1.0",
+  "description": "A music theory adventure: climb the spires by interval.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "serve": "python3 -m http.server 8137"
+  }
+}

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stepwise</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="stage" aria-label="The spire"></canvas>
+
+<header id="top">
+  <div id="where">
+    <span id="lvl-id"></span>
+    <h1 id="lvl-title"></h1>
+    <p id="lvl-concept"></p>
+  </div>
+  <div id="score">
+    <span>moves <b id="moves">0</b><i id="par"></i></span>
+    <span>falls <b id="falls">0</b></span>
+  </div>
+  <nav>
+    <button id="btn-listen" title="Hear the clue again (r)">Listen <kbd>r</kbd></button>
+    <button id="btn-restart" title="Start this spire again (Backspace)">Restart</button>
+    <button id="btn-levels" title="Choose a spire (l)">Spires</button>
+    <button id="btn-sound" title="Sound on or off" aria-pressed="true">Sound on</button>
+    <button id="btn-midi" title="Play with a MIDI keyboard">MIDI</button>
+    <button id="btn-help" title="How to play (?)">?</button>
+  </nav>
+</header>
+
+<aside id="tutor">
+  <h2>Remember</h2>
+  <ul id="tips"></ul>
+</aside>
+
+<footer id="bottom">
+  <p id="say" role="status" aria-live="polite"></p>
+  <div id="cmd"><span id="cmd-pending"></span><span id="cmd-last"></span></div>
+  <div id="palette"></div>
+  <div id="ruler-wrap"><div id="ruler"></div></div>
+</footer>
+
+<div id="card" class="overlay" hidden><div class="panel" id="card-panel"></div></div>
+<div id="levels" class="overlay" hidden><div class="panel wide" id="levels-panel"></div></div>
+<div id="help" class="overlay" hidden><div class="panel" id="help-panel"></div></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
