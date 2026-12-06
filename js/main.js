@@ -424,8 +424,17 @@ function showHelp() {
       <tr><td><kbd>l</kbd></td><td>open the map</td></tr>
     </table>
     <p>Intervals only work once a spire has taught them. The strip at the bottom is the stair laid out flat: one cell per semitone, lowest on the left.</p>
-    <div class="row"><button id="help-close" class="primary">Got it <kbd>Esc</kbd></button></div>`;
+    <h3>Sound check</h3>
+    <p>No sound? Press <b>Play a test note</b>. If the status says <i>running</i> but nothing is heard, check the device's media volume.</p>
+    <pre id="sound-status" class="status"></pre>
+    <div class="row"><button id="sound-test">Play a test note</button><button id="help-close" class="primary">Got it <kbd>Esc</kbd></button></div>`;
   $('help').hidden = false;
+  $('sound-status').textContent = soundReport();
+  $('sound-test').onclick = () =>
+    synth.unlock().then(() => {
+      synth.note(69, { dur: 1.5, vel: 0.9 });
+      setTimeout(soundCheck, 300);
+    });
   $('help-close').onclick = () => ($('help').hidden = true);
   $('help-close').focus();
 }
@@ -942,10 +951,13 @@ function tapUp(midi) {
   if (held.has(midi)) noteOff(midi);
 }
 
+let midiAccess = null;
+let midiHeard = 0; // MIDI notes received, for the sound check
 async function connectMidi(quiet = false) {
   if (!navigator.requestMIDIAccess) return quiet || say('This browser has no Web MIDI. Chrome and Edge do.', 'bad');
   try {
     const access = await navigator.requestMIDIAccess();
+    midiAccess = access;
     const hook = () => {
       let n = 0;
       for (const input of access.inputs.values()) {
@@ -972,6 +984,7 @@ const midiNotes = new MidiNotes();
 function onMidi(m) {
   const n = midiNotes.read(m.data, m.target?.name);
   if (!n) return;
+  if (n.on) midiHeard++;
   if (n.on) {
     noteOn(n.note);
     // A MIDI note is not a tap, so it cannot start the sound by itself: until
@@ -1099,9 +1112,29 @@ for (const type of ['pointerdown', 'touchend', 'keydown', 'click']) {
   window.addEventListener(type, () => synth.state !== 'running' && synth.unlock().then(soundCheck), { capture: true });
 }
 function soundCheck() {
-  $('sound-hint').hidden = synth.state === 'running' || synth.muted;
+  $('sound-hint').hidden = synth.state === 'running' || synth.muted || !synth.ctx;
+  // A tablet may pause the sound later (another app, a device plugged in): ask again.
+  if (synth.ctx && !synth.ctx.onstatechange) synth.ctx.onstatechange = soundCheck;
+  if (!$('help').hidden && $('sound-status')) $('sound-status').textContent = soundReport();
 }
 $('sound-hint').onclick = () => synth.unlock().then(soundCheck);
+
+// What the help panel's sound check shows: enough to tell from a screenshot
+// why a device is silent.
+function soundReport() {
+  const c = synth.ctx;
+  const inputs = midiAccess ? [...midiAccess.inputs.values()].map((i) => i.name).join(', ') || 'none' : 'not connected';
+  return [
+    `Sound: ${c ? c.state : 'not started'}${synth.muted ? ' (muted)' : ''}`,
+    c ? `Rate ${c.sampleRate} Hz, latency ${Math.round((c.baseLatency ?? 0) * 1000)} ms, clock ${c.currentTime.toFixed(1)} s` : '',
+    `Notes played: ${synth.log.length}`,
+    `MIDI inputs: ${inputs}; notes heard: ${midiHeard}`,
+    synth.lastError ? `Last error: ${synth.lastError.name ?? ''} ${synth.lastError.message ?? synth.lastError}` : 'No errors',
+    navigator.userAgent,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
 
 $('btn-sound').onclick = () => {
   synth.unlock();

@@ -65,6 +65,7 @@ button.primary:hover { background: var(--accent); filter: brightness(1.1); }
 #bottom > * { pointer-events: auto; }
 #say { min-height: 1.5em; margin: 0; padding: 4px 14px; max-width: 760px; text-align: center; border-radius: 999px; font-size: 16px; text-shadow: 0 1px 6px #000; }
 #say:empty { visibility: hidden; }
+pre.status { white-space: pre-wrap; word-break: break-word; font-size: 12px; background: rgba(0, 0, 0, 0.3); padding: 8px 10px; border-radius: 8px; }
 #sound-hint { position: fixed; z-index: 60; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 18px 28px; font-size: 20px; border-radius: 999px; background: #b3402e; color: #fff; border: 0; box-shadow: 0 6px 30px rgba(0, 0, 0, 0.5); cursor: pointer; }
 #say.bad { background: rgba(120, 30, 30, 0.72); }
 #say.good { background: rgba(30, 90, 70, 0.72); }
