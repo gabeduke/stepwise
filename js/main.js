@@ -9,6 +9,7 @@ import { Drill } from './drills.js';
 import { Piano } from './piano.js';
 import { REGIONS, activityById, isCleared, isOpen, regionById, regionByPc } from './regions.js';
 import { Village } from './village.js';
+import { MidiNotes, listensTo } from './midi.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -812,6 +813,10 @@ async function connectMidi(quiet = false) {
     const hook = () => {
       let n = 0;
       for (const input of access.inputs.values()) {
+        if (!listensTo(input)) {
+          input.onmidimessage = null;
+          continue;
+        }
         n++;
         input.onmidimessage = onMidi;
       }
@@ -826,15 +831,17 @@ async function connectMidi(quiet = false) {
   }
 }
 
+const midiNotes = new MidiNotes();
+
 function onMidi(m) {
-  const [status, note, vel] = m.data;
-  const kind = status & 0xf0;
-  if (kind === 0x90 && vel > 0) {
-    noteOn(note);
+  const n = midiNotes.read(m.data, m.target?.name);
+  if (!n) return;
+  if (n.on) {
+    noteOn(n.note);
     // A MIDI note is not a click, so it cannot start the sound by itself.
     setTimeout(() => synth.state !== 'running' && say('Click or press a key here once to start the sound.', 'bad'), 400);
-  } else if (kind === 0x80 || kind === 0x90) {
-    noteOff(note);
+  } else {
+    noteOff(n.note);
   }
 }
 
