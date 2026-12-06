@@ -196,7 +196,7 @@ export class Pond {
       if (p >= 1) {
         this.hops.shift();
         this.pos = hop.to;
-        this.fx.push({ kind: 'ring', at: hop.to, t0: ms, dur: 600 });
+        if (hop.to > 0 && hop.to < this.total) this.fx.push({ kind: 'ring', at: hop.to, t0: ms, dur: 600 }); // ripples are for water
         this.fx.push({ kind: 'land', t0: ms, dur: 150 });
       }
     }
