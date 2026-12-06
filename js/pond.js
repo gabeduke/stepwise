@@ -6,8 +6,7 @@
 
 const TILE = 16;
 const PLAYER_TILE = 84; // dungeon
-const STONE_TILE = 43; // town
-const GRASS = [0, 1, 2]; // town
+const GRASS = 0; // town: plain grass
 const GAP = 1.5; // tiles between stones
 
 const ease = (p) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
@@ -97,7 +96,7 @@ export class Pond {
       c.width = cw;
       c.height = ch;
     }
-    const zoom = clamp(Math.floor(Math.min(cw / dpr / (TILE * 13), ch / dpr / (TILE * 9))), 2, 6);
+    const zoom = clamp(Math.floor(Math.min(cw / dpr / (TILE * 18), ch / dpr / (TILE * 13))), 2, 5);
     this.S = Math.max(2, Math.round(zoom * dpr));
     this.dpr = dpr;
   }
@@ -108,7 +107,7 @@ export class Pond {
   }
 
   get _y() {
-    return Math.round(this.canvas.height * 0.56);
+    return Math.round(this.canvas.height * 0.6);
   }
 
   _tile(img, t, x, y, { flip = false, sx = 1, sy = 1, alpha = 1 } = {}) {
@@ -144,6 +143,31 @@ export class Pond {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, x, y + size * 0.04);
+  }
+
+  // A flat stepping stone in the water, in chunky pixels. The next one glows.
+  _stone(x, y, next) {
+    const ctx = this.ctx;
+    const T = TILE * this.S;
+    const px = (v) => Math.round(v / this.S) * this.S;
+    const w = px(T * 0.9);
+    const h = px(T * 0.42);
+    const x0 = px(x - w / 2);
+    const y0 = px(y - h / 2);
+    const S = this.S;
+    ctx.fillStyle = 'rgba(8,36,56,0.45)';
+    ctx.fillRect(x0 + S, y0 + h - S, w - S, S * 2);
+    if (next) {
+      ctx.fillStyle = 'rgba(255,207,112,0.55)';
+      ctx.fillRect(x0 - S, y0 - S, w + 2 * S, h + 2 * S);
+    }
+    ctx.fillStyle = '#7d8a93';
+    ctx.fillRect(x0, y0 + S, w, h - S);
+    ctx.fillRect(x0 + S, y0, w - 2 * S, h);
+    ctx.fillStyle = '#a9b6bd';
+    ctx.fillRect(x0 + S, y0 + S, w - 2 * S, h - 3 * S);
+    ctx.fillStyle = '#c9d3d8';
+    ctx.fillRect(x0 + 2 * S, y0 + S, px(w * 0.35), S);
   }
 
   frame(ms) {
@@ -193,14 +217,13 @@ export class Pond {
     // Sky-ish backdrop of far grass, then the water.
     ctx.fillStyle = '#1f3b2c';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const top = y - T * 1.2;
+    const shift = (((this.cam * GAP * T) % T) + T) % T;
     for (let gx = -T; gx < canvas.width + T; gx += T) {
-      for (let gy = y - T * 6; gy < y - T * 1.2; gy += T) {
-        const k = Math.abs(Math.floor((gx + this.cam * GAP * T) / T) * 7 + Math.floor(gy / T) * 3) % GRASS.length;
-        const sx = gx - (((this.cam * GAP * T) % T) + T) % T;
-        ctx.drawImage(images.town, (GRASS[k] % 12) * TILE, 0, TILE, TILE, Math.round(sx), Math.round(gy), T, T);
+      for (let gy = top - T; gy > -T; gy -= T) {
+        ctx.drawImage(images.town, GRASS * TILE, 0, TILE, TILE, Math.round(gx - shift), Math.round(gy), T, T);
       }
     }
-    const top = y - T * 1.2;
     const bottom = y + T * 1.6;
     ctx.fillStyle = '#2b6f9e';
     ctx.fillRect(0, top, canvas.width, bottom - top);
@@ -220,7 +243,7 @@ export class Pond {
       const x1 = this._x(to);
       for (let gx = x0; gx < x1; gx += T) {
         for (let gy = top - T; gy < bottom + T; gy += T) {
-          ctx.drawImage(images.town, 0, 0, TILE, TILE, Math.round(gx), Math.round(gy), Math.min(T, x1 - gx), T);
+          ctx.drawImage(images.town, GRASS * TILE, 0, TILE, TILE, Math.round(gx), Math.round(gy), Math.min(T, x1 - gx), T);
         }
       }
     }
@@ -230,11 +253,7 @@ export class Pond {
       const x = this._x(i);
       if (x < -T || x > canvas.width + T) continue;
       const bob = Math.round(Math.sin(ms / 500 + i) * S * 0.5);
-      ctx.fillStyle = 'rgba(10,40,60,0.35)';
-      ctx.beginPath();
-      ctx.ellipse(x, y + T * 0.08, T * 0.55, T * 0.18, 0, 0, Math.PI * 2);
-      ctx.fill();
-      this._tile(images.town, STONE_TILE, x, y + bob + T * 0.1);
+      this._stone(x, y + bob, i === this.index + 1);
     }
 
     for (const f of this.fx) {
@@ -258,12 +277,12 @@ export class Pond {
       }
     }
 
-    // What the next stone asks for, until the figure is on its way.
+    // What the next stone asks for, written in the water below it, until
+    // the figure is on its way.
     const next = this.index + 1;
     if (this.label && !this.hops.length && next <= this.total) {
       const bob = Math.round(Math.sin(ms / 300) * S * 0.6);
-      const nx = this._x(next);
-      this._pill(this.label, nx, y - T * 1.55 + bob, { border: '#ffcf70' });
+      this._pill(this.label, this._x(next), y + T * 0.95 + bob, { border: '#ffcf70' });
     }
 
     // The figure, with a shadow that shrinks as it leaves the stone.
