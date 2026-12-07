@@ -2182,7 +2182,7 @@
 						},
 						{
 							"__identifier": "Sign",
-							"__grid": [26,9],
+							"__grid": [23,11],
 							"__pivot": [0,0],
 							"__tags": [],
 							"__tile": { "tilesetUid": 1, "x": 176, "y": 96, "w": 16, "h": 16 },
@@ -2191,13 +2191,13 @@
 							"width": 16,
 							"height": 16,
 							"defUid": 15,
-							"px": [416,144],
+							"px": [368,176],
 							"fieldInstances": [{ "__identifier": "text", "__type": "String", "__value": "Three stones north in a row: {5}, {7}, {2}. Held together they are the V chord.", "__tile": null, "defUid": 27, "realEditorValues": [{
 								"id": "V_String",
 								"params": ["Three stones north in a row: {5}, {7}, {2}. Held together they are the V chord."]
 							}] }],
-							"__worldX": 416,
-							"__worldY": 144
+							"__worldX": 368,
+							"__worldY": 176
 						},
 						{
 							"__identifier": "Villager",

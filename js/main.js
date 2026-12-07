@@ -56,6 +56,24 @@ const KEY_ROW_BASE = { KeyA: 60, KeyW: 61, KeyS: 62, KeyE: 63, KeyD: 64, KeyF: 6
 let rowShift = 0;
 const KEY_ROW = new Proxy(KEY_ROW_BASE, { get: (t, code) => (t[code] === undefined ? undefined : t[code] + rowShift) });
 const markRow = () => piano.markRow(60 + rowShift, 72 + rowShift);
+let fromRow = false; // the last note came from the A row
+function rowNote(midi) {
+  fromRow = true;
+  noteOn(midi);
+}
+// In the village, the A row follows the hand: when every way on lies in the
+// octave above or below the row, the row moves there. Letters keep their notes.
+function followHand(midis) {
+  if (!fromRow || !midis.length) return;
+  const count = (shift) => midis.filter((m) => m >= 60 + shift && m <= 72 + shift).length;
+  let best = rowShift;
+  for (const shift of [-12, 0, 12]) if (count(shift) > count(best)) best = shift;
+  if (best === rowShift) return;
+  for (const m of [...held]) noteOff(m);
+  rowShift = best;
+  markRow();
+  if (labelKind === 'laptop') labelPiano();
+}
 function shiftRow(by) {
   const next = Math.max(-12, Math.min(12, rowShift + by));
   if (next === rowShift) return;
@@ -667,6 +685,7 @@ function worldMoved(events = []) {
   const h = village.hints();
   // A way on that is off the keys on screen: light the note you stand on, in
   // another octave, to move the hand there.
+  followHand(h.midis);
   const off = h.midis.filter((m) => m < piano.low || m > piano.high);
   piano.hint(off.length ? { midis: [...h.midis, ...[-24, -12, 12, 24].map((o) => h.hand + o)] } : h);
   const s = village.state();
@@ -696,6 +715,9 @@ function worldMoved(events = []) {
       worldTips();
     } else if (e.type === 'step') {
       say('');
+    } else if (e.type === 'open' && e.by === 'chord') {
+      const g = village.world.map.nodes.get(e.gate);
+      say(`The <b>${g.numeral}</b> gate opens: ${g.chordNames.join(', ')}.`, 'good');
     }
   }
 }
@@ -707,7 +729,8 @@ function showRoad(to) {
     `<p class="eyebrow">The road out of ${region.name}</p>
      <h2>${r.name}</h2>
      <p>${r.about}. ${r.names.join(' ')}</p>
-     <p>Its village is not built yet. Its five games are ready on the map.</p>
+     ${r.names.some((n) => !region.names.includes(n)) ? `<p>The town has gone quiet: it has lost its <b>${r.names.find((n) => !region.names.includes(n))}</b>, the one note it has that ${region.id} does not.</p>` : ''}
+     <p>Its village is still being built. Its five games are ready on the map.</p>
      <div class="row"><button data-go class="primary">Open the map at ${r.name} <kbd>Enter</kbd></button><button data-do="stay">Stay in the village</button></div>`,
     () => showMap(r),
   );
@@ -936,8 +959,11 @@ function showRegionWin(e) {
   const tally = spire
     ? `${e.moves} moves (par ${level.par}) · ${e.falls} falls.`
     : e.misses ? `${e.misses} miss${e.misses === 1 ? '' : 'es'}. Three stars need a clean run.` : 'Not one wrong note.';
+  // The story (#9): a cleared town sings again, and each town a 5th away has
+  // lost the one note its key adds.
+  const lost = (r) => r.names.find((n) => !region.names.includes(n));
   const news = revealed.length
-    ? `<p><b>${region.name} is cleared.</b> The fog lifts from ${revealed.map((r) => `<b>${r.name}</b>`).join(' and ')}: ${revealed.length > 1 ? 'the keys' : 'the key'} a 5th away.</p>`
+    ? `<p><b>${region.name} sings again.</b> Every game in its houses is won, and its roads are open. The fog lifts from ${revealed.map((r) => `<b>${r.name}</b>`).join(' and ')}, a 5th away${revealed.length > 1 ? ' on either side' : ''}: ${revealed.map((r) => `${r.id} has lost its ${lost(r)}`).join(', and ')}.</p>`
     : '';
   showCard(
     `<p class="eyebrow">${region.name} · ${activity.title}</p>
@@ -1073,6 +1099,7 @@ function noteOff(midi) {
 // The piano on screen. In a chord game a tap latches the key, because one
 // mouse pointer cannot hold three.
 function tapDown(midi) {
+  fromRow = false;
   const clear = playing && $('card').hidden && $('map').hidden;
   const chordGame = clear && mode === 'drill' && drill.spec.kind === 'chord';
   const chordGate = clear && mode === 'world' && village.nearChordGate();
@@ -1136,6 +1163,7 @@ async function connectMidi(quiet = false) {
 const midiNotes = new MidiNotes();
 
 function onMidi(m) {
+  fromRow = false;
   const n = midiNotes.read(m.data, m.target?.name);
   if (!n) return;
   if (n.on) midiHeard++;
@@ -1171,7 +1199,7 @@ window.addEventListener('keydown', (e) => {
       else showMap(null);
     } else if (KEY_ROW[e.code] !== undefined && !e.repeat) {
       e.preventDefault();
-      noteOn(KEY_ROW[e.code]);
+      rowNote(KEY_ROW[e.code]);
     }
     return;
   }
@@ -1189,7 +1217,7 @@ window.addEventListener('keydown', (e) => {
     if (key === 'Escape' || key === 'l') return showMap();
     if (KEY_ROW[e.code] !== undefined) {
       e.preventDefault();
-      if (!e.repeat) noteOn(KEY_ROW[e.code]);
+      if (!e.repeat) rowNote(KEY_ROW[e.code]);
     }
     return;
   }
@@ -1204,14 +1232,14 @@ window.addEventListener('keydown', (e) => {
     if (key === 'r') return present(drill.promptEvent());
     if (KEY_ROW[e.code] !== undefined) {
       e.preventDefault();
-      if (!e.repeat) noteOn(KEY_ROW[e.code]);
+      if (!e.repeat) rowNote(KEY_ROW[e.code]);
     }
     return;
   }
   // On a key's spire the A row plays notes too (so `h` is the note A there).
   if (region && playing && KEY_ROW[e.code] !== undefined) {
     e.preventDefault();
-    if (!e.repeat) noteOn(KEY_ROW[e.code]);
+    if (!e.repeat) rowNote(KEY_ROW[e.code]);
     return;
   }
   if (key === '?' || key === 'h') return showHelp();

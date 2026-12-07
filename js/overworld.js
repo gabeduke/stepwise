@@ -495,7 +495,9 @@ export class Overworld {
         const from = map.nodes.get(talk.from) ?? map.talkers.find((t) => t.id === talk.from);
         // A speaker to the south talks from below, so the bubble never covers the player.
         const below = from.cy > world.here.cy;
-        const avoid = [world.here, ...world.options().map((o) => o.node)];
+        // Keep clear of the player, the ways on, and the names over doors.
+        const doors = [...map.nodes.values()].filter((n) => n.kind === 'door' && inView(n.cx, n.cy)).map((n) => ({ cx: n.cx, cy: n.cy - 1 }));
+        const avoid = [world.here, ...world.options().map((o) => o.node), ...doors];
         this._bubble(talk.text, from.cx, from.cy - (talk.kind === 'gate' && !below ? 0.75 : 0), below, avoid);
       }
     }
