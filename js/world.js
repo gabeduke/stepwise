@@ -299,6 +299,13 @@ export class World {
     const pc = mod(midi, 12);
     const here = this.here;
     if (pc === here.pc) {
+      // Beside a shut chord gate whose chord has this note, it is the chord
+      // being built: the hand moves, quietly.
+      const building = this.gateHere();
+      if (building?.chordPcs?.includes(pc)) {
+        this.hand = midi;
+        return [{ type: 'tone', midi, gate: building.id }];
+      }
       const moved = this.hand != null && midi !== this.hand;
       const event = moved ? { type: 'reset', midi, from: this.hand } : { type: 'ring', midi };
       this.hand = midi;

@@ -124,8 +124,7 @@ test('a chord gate opens to its chord held together, and to nothing else', () =>
   assert.match(w.talk().text, /C, E and G/);
   const here = w.at;
   // The chord a note at a time, or a wrong grip, changes nothing and moves nobody.
-  // (The E you stand on just rings.)
-  for (const m of [60, 64, 67]) assert.deepEqual(w.noteOn(m).map((e) => e.type), [m % 12 === w.here.pc ? 'ring' : 'tone']);
+  for (const m of [60, 64, 67, 76]) assert.deepEqual(w.noteOn(m).map((e) => e.type), ['tone'], 'the E you stand on, in any octave, is part of the chord');
   assert.deepEqual(w.held([60, 64]), []);
   assert.deepEqual(w.held([60, 64, 69]), []);
   assert.deepEqual(w.held([60, 64, 67, 71]), []);
