@@ -174,8 +174,14 @@ body.drill-on #palette, body.drill-on #cmd, body.keys-on #ruler-wrap { display: 
 .key.white i.notes:not(.off) { color: #2b2840; }
 .key.black i.notes:not(.off) { color: #f4efe6; }
 .key.down i.notes, .key.down.white i.notes:not(.off), .key.down.black i.notes:not(.off) { color: #1a1830; }
-body:not(.keys-on) #btn-labels { display: none; }
+body:not(.keys-on) #btn-labels, body:not(.keys-on) #btn-scale { display: none; }
 .key.middle::before { content: ""; position: absolute; left: 50%; bottom: 22px; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: #c9a24a; }
+.key.white.in-scale { background: linear-gradient(#eefbe8, #b9e3a8); }
+.key.black.in-scale { background: linear-gradient(#3f7a4a, #1d4a27); }
+/* The note you stand on: a bright green bar along the bottom of the key. */
+.key.here::before { content: ""; position: absolute; left: 3px; right: 3px; bottom: 4px; height: 6px; border-radius: 3px; background: #2fbf4a; box-shadow: 0 0 8px #5df07a; z-index: 1; }
+.key.white.here { background: linear-gradient(#d9f7cc, #7fd36a); }
+.key.black.here { background: linear-gradient(#5fd06e, #23863a); }
 .key.down { background: var(--accent); color: #1a1830; }
 .key.in-row::after { content: ""; position: absolute; left: 2px; right: 2px; bottom: -6px; height: 3px; border-radius: 2px; background: #9fdcff; opacity: 0.75; }
 @media (pointer: coarse) { .key.in-row::after { display: none; } }

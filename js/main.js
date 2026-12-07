@@ -109,7 +109,33 @@ try {
   if (localStorage.getItem(LABELS) === 'laptop') labelKind = 'laptop';
 } catch {}
 
+// The keys of the scale you are in are tinted green, and the note you stand
+// on in the village is marked, until the player turns it off (`b` or the
+// Scale button) once the scale is learned. Kept everywhere after that.
+const SCALE = 'stepwise.scale';
+let scaleShown = true;
+try {
+  scaleShown = localStorage.getItem(SCALE) !== 'off';
+} catch {}
+
+function markScale() {
+  piano.markScale(scaleShown && region ? region.scale.map((n) => n.pc) : []);
+  if (!scaleShown || mode !== 'world') piano.markHere();
+  $('btn-scale').textContent = scaleShown ? 'Scale: lit' : 'Scale: off';
+  $('btn-scale').setAttribute('aria-pressed', String(scaleShown));
+}
+
+function toggleScale() {
+  scaleShown = !scaleShown;
+  try {
+    localStorage.setItem(SCALE, scaleShown ? 'on' : 'off');
+  } catch {}
+  markScale();
+  if (mode === 'world') worldMoved();
+}
+
 function labelPiano() {
+  markScale();
   const laptop = labelKind === 'laptop';
   piano.setLabels(laptop ? laptopLabels() : noteLabels(piano.low, piano.high, region?.scale), labelKind);
   $('btn-labels').textContent = laptop ? 'Labels: A S D' : 'Labels: notes';
@@ -892,6 +918,9 @@ function worldMoved(events = []) {
   // octave of it until the hand is known, then the key under the hand (and,
   // when a way on is off the keys, the same note in the other octaves).
   else piano.hint(h.hand == null ? { pcs: [h.here] } : { midis: [h.hand, ...otherOctaves] });
+  // The note you stand on, marked on the scale: the key under the hand, or
+  // every octave of it until the hand is known.
+  piano.markHere(scaleShown ? (h.hand == null ? { pcs: [h.here] } : { midis: [h.hand] }) : {});
   namesButton();
   const s = village.state();
   $('lvl-concept').textContent = `Standing on ${s.at.note}${s.hand != null ? ` (${keyName(s.hand)})` : ''} · ${s.wins} of 5 games won`;
@@ -1459,6 +1488,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (region && key === 'n') return toggleLabels();
+  if (region && key === 'b') return toggleScale();
   if (region && (key === 'z' || key === 'x')) return shiftRow(key === 'z' ? -12 : 12);
   if (mode === 'world') {
     if (key === '?') return showHelp();
@@ -1591,6 +1621,7 @@ $('btn-sound').onclick = () => {
 };
 $('btn-midi').onclick = () => connectMidi();
 $('btn-labels').onclick = toggleLabels;
+$('btn-scale').onclick = toggleScale;
 // Reconnect without the button where this browser has already allowed MIDI.
 navigator.permissions
   ?.query({ name: 'midi' })

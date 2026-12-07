@@ -87,6 +87,17 @@ export class Piano {
     return [...this.keys].filter(([m]) => midis.includes(m) || pcs.includes(((m % 12) + 12) % 12)).map(([, k]) => k);
   }
 
+  // Tint the keys of a scale (pitch classes); none for an empty list.
+  markScale(pcs) {
+    for (const [m, key] of this.keys) key.classList.toggle('in-scale', pcs.includes(mod12(m)));
+  }
+
+  // Mark the note you stand on: these exact keys, or every key of these
+  // pitch classes.
+  markHere({ pcs = [], midis = [] } = {}) {
+    for (const [m, key] of this.keys) key.classList.toggle('here', midis.includes(m) || pcs.includes(mod12(m)));
+  }
+
   // Mark the keys the computer's A row plays, lo to hi.
   markRow(lo, hi) {
     for (const [m, key] of this.keys) key.classList.toggle('in-row', m >= lo && m <= hi);
