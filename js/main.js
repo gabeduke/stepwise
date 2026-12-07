@@ -278,7 +278,7 @@ function showTitle() {
      <h2 class="logo">Stepwise</h2>
      ${welcome}
      <p class="fine">Best with sound on. Play with a MIDI keyboard, the piano on screen, or the <kbd>A</kbd> row of your keyboard. With a MIDI keyboard, click or press a key here once first: browsers will not start sound from a MIDI note.</p>
-     <div class="row"><button data-go class="primary">${back ? 'Continue' : 'Begin'} <kbd>Enter</kbd></button></div>`,
+     <div class="row"><button data-go class="primary">${back ? 'Continue' : 'Begin'} <kbd>Enter</kbd></button>${back ? '<button data-do="startOver">Start over</button>' : ''}</div>`,
     () => {
       synth.unlock();
       const want = params.get('level');
@@ -289,6 +289,25 @@ function showTitle() {
       resume();
     },
   );
+}
+
+// Starting over forgets every star and where you were; the piano's labels stay.
+// It asks first, with keeping the game as the main button, so a stray note or
+// Enter never wipes it.
+function askStartOver() {
+  showCard(
+    `<h2>Start over?</h2>
+     <p>This forgets every star you have won and where you were, and starts you again at the beginning of the C village. It cannot be undone.</p>
+     <div class="row"><button data-go class="primary">Keep my game <kbd>Enter</kbd></button><button data-do="wipe">Start over</button></div>`,
+    showTitle,
+  );
+}
+function startOver() {
+  try {
+    localStorage.removeItem(STORE);
+  } catch {}
+  // Reload without ?level, so the new game opens at the title.
+  location.replace(location.pathname + (ALL ? (params.has('all') ? '?all' : '#all') : ''));
 }
 
 // Back to where the last visit left off.
@@ -431,7 +450,9 @@ function showHelp() {
       <li>On Android with a USB keyboard plugged in, the sound may be going to the keyboard: some keyboards also act as a USB sound card. Choose the tablet's speaker in the media output panel (in quick settings), or turn on <i>Developer options → Disable USB audio routing</i>.</li>
     </ul>
     <pre id="sound-status" class="status"></pre>
-    <div class="row"><button id="sound-test">Play a test note</button><button id="help-close" class="primary">Got it <kbd>Esc</kbd></button></div>`;
+    <div class="row"><button id="sound-test">Play a test note</button><button id="help-close" class="primary">Got it <kbd>Esc</kbd></button></div>
+    <h3>Saved game</h3>
+    <p>Your stars and where you are are kept in this browser. To play from the beginning: <button id="help-start-over">Start over…</button></p>`;
   $('help').hidden = false;
   $('sound-status').textContent = soundReport();
   $('sound-test').onclick = () =>
@@ -440,6 +461,10 @@ function showHelp() {
       setTimeout(soundCheck, 300);
     });
   $('help-close').onclick = () => ($('help').hidden = true);
+  $('help-start-over').onclick = () => {
+    $('help').hidden = true;
+    askStartOver();
+  };
   $('help-close').focus();
 }
 
@@ -486,6 +511,8 @@ const actions = {
   levels: showLevels,
   map: () => showMap(),
   stay: () => ($('card').hidden = true),
+  startOver: askStartOver,
+  wipe: startOver,
   replay: () => {
     restart();
     if (mode === 'spire') synth.drone(level.dronePc, !!level.minor);
