@@ -7,6 +7,11 @@
 // neighbours always carry four different notes, and a village drawn for one key
 // plays in any other.
 //
+// The leap: a stone two north, with nothing between (water, or just a gap), is
+// two thirds up, a 5th; two south is a 5th down. Playing that note leaps there.
+// A stone's six ways out (four steps, two leaps) still carry six different
+// notes, none of them its own.
+//
 // Pure: notes in, events out. The view animates them and decides nothing.
 
 const mod = (n, m) => ((n % m) + m) % m;
@@ -23,10 +28,16 @@ const CHORDS = { 1: [0, 2, 4], 4: [3, 5, 0], 5: [4, 6, 1] };
 const NUMERAL = { 1: 'I', 4: 'IV', 5: 'V' };
 const NODE_KINDS = { Start: 'stone', Stone: 'stone', Door: 'door', Gate: 'gate', Exit: 'exit' };
 const TALKERS = new Set(['Sign', 'Villager']);
+// Leaps go two north or two south, over a cell that holds no stone.
+const LEAPS = [
+  { dir: 'n', dx: 0, dy: -2 },
+  { dir: 's', dx: 0, dy: 2 },
+];
 const cell = (x, y) => `${x},${y}`;
 
 // level: one level from ldtk.js. scale: the key's seven notes, [{ pc, name }].
-export function buildMap(level, scale, key = level.fields.key) {
+// leaps: false builds the village as it was before the leap, for the tests.
+export function buildMap(level, scale, key = level.fields.key, { leaps = true } = {}) {
   const start = level.entities.find((e) => e.kind === 'Start');
   const sx = start?.cx ?? 0;
   const sy = start?.cy ?? 0;
@@ -84,13 +95,19 @@ export function buildMap(level, scale, key = level.fields.key) {
       const other = byCell.get(cell(n.cx + d.dx, n.cy + d.dy));
       if (other) n.next.push({ dir: d.dir, id: other.id });
     }
+    if (!leaps) continue;
+    for (const d of LEAPS) {
+      const over = cell(n.cx + d.dx / 2, n.cy + d.dy / 2);
+      const other = byCell.get(cell(n.cx + d.dx, n.cy + d.dy));
+      if (other && !byCell.has(over)) n.next.push({ dir: d.dir, id: other.id, leap: true });
+    }
   }
   return { key, id: level.id, w: level.w, h: level.h, nodes, byCell, talkers, start: start?.id ?? null, clashes, scale };
 }
 
 // The stones you could reach from the start. `passable(gate)` says whether a
 // gate can be walked through.
-function reach(map, passable) {
+export function reach(map, passable) {
   const seen = new Set();
   if (!map.start) return seen;
   const queue = [map.start];
@@ -130,6 +147,7 @@ export function validate(map, { keys = null, games = GAMES } = {}) {
       if (n.next.length !== 1) out.push(`The ${where(n)} must be a dead end.`);
     }
     if (n.kind === 'gate') {
+      if (n.next.some((x) => x.leap)) out.push(`The ${where(n)} can be leapt to: a gate is only walked through.`);
       if (n.next.length !== 2) out.push(`The ${where(n)} must stand between exactly two stones.`);
       if (n.opens === 'chord' && !n.chordPcs) out.push(`The ${where(n)} asks for a chord that is not I, IV or V.`);
       if (n.opens === 'chord' && n.chordPcs) {
@@ -190,11 +208,11 @@ export class World {
     return node.kind !== 'gate' || this.open.has(node.id);
   }
 
-  // The stones one step away, with what the player may know of them.
+  // The stones one step or one leap away, with what the player may know of them.
   options() {
-    return this.here.next.map(({ dir, id }) => {
+    return this.here.next.map(({ dir, id, leap }) => {
       const node = this.map.nodes.get(id);
-      return { dir, node, shut: !this.isOpen(node), known: !node.hidden || this.visited.has(id) };
+      return { dir, leap: !!leap, node, shut: !this.isOpen(node), known: !node.hidden || this.visited.has(id) };
     });
   }
 
@@ -230,7 +248,7 @@ export class World {
     const first = !this.visited.has(o.node.id);
     this.at = o.node.id;
     this.visited.add(this.at);
-    const events = [{ type: 'step', from: here.id, to: o.node.id, dir: o.dir, midi, first }];
+    const events = [{ type: 'step', from: here.id, to: o.node.id, dir: o.dir, leap: o.leap, midi, first }];
     if (o.node.kind === 'door') events.push({ type: 'enter', door: o.node.id, game: o.node.game });
     if (o.node.kind === 'exit') events.push({ type: 'exit', to: o.node.to });
     return events;

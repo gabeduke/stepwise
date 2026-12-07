@@ -38,10 +38,13 @@ The notes are not written on the map. They follow from where a stone lies, count
 | West | one step down |
 | North | a third up |
 | South | a third down |
+| Two north, nothing between | a 5th up (a leap) |
+| Two south, nothing between | a 5th down (a leap) |
 
 So the four stones around you always carry four different notes, three stones in a line north to south spell a chord, and the same village plays in any key.
 
-- **Doors** stand at dead ends. Step onto one and its game opens; when it ends you are back on the doorstep.
+- **Leaps** cross water. Two thirds make a 5th, so a stone two north, with nothing between, is a 5th up, and playing that note leaps there. In C the Scale Run house stands across a pond: the way there needs steps and leaps, through mist you can only leap in and out of, and a hidden stone leaps back up to the road.
+- **Doors** stand at dead ends, counting leaps. Step onto one and its game opens; when it ends you are back on the doorstep.
 - **Chord gates** open when you stand beside them and hold the chord (I, IV or V), all notes together. On the piano on screen, taps latch there.
 - **Star gates** open once enough of the village's games are won. The roads out need all five.
 - **Mist** hides a stone's note until you have stood on it. The rule still holds.
@@ -53,7 +56,9 @@ A wrong note costs nothing: you stay where you are. `Esc` or `l` opens the map; 
 
 The village is [`world/stepwise.ldtk`](world/stepwise.ldtk), an [LDtk](https://ldtk.io) project (made for 1.5.3). Open it in LDtk and edit it there: paint tiles on `Ground` and `Props`, and place `Stone`, `Door`, `Gate`, `Exit`, `Sign` and `Villager` on `Entities`. Each entity's fields are described in the editor. In texts, `{1}` to `{7}` become the notes of the key and `{key}` its name. A level's `key` field says which key it is; one level per key.
 
-Then run `npm test`. The tests read the saved file and say, in words, if a door is not at a dead end, a stone cannot be reached, a gate could trap someone holding its chord, or a game is missing.
+Water is painted on the `Water` layer (IntGrid). It is only for looks: any two stones two apart north–south with no stone between are a leap, water or not, so leave a stone in the middle where no leap is wanted.
+
+Then run `npm test`. The tests read the saved file and say, in words, if a door is not at a dead end, a stone cannot be reached (counting leaps), a gate can be leapt to, a gate could trap someone holding its chord, or a game is missing.
 
 `node tools/world/build_world.mjs` wrote the first draft of that file. It refuses to overwrite the file once it has been edited (`--force` overrides).
 

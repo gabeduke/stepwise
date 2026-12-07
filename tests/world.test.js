@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { levelByKey, parseProject } from '../js/ldtk.js';
-import { GAMES, World, buildMap, validate } from '../js/world.js';
+import { GAMES, World, buildMap, reach, validate } from '../js/world.js';
 import { REGIONS, activityById, regionById } from '../js/regions.js';
 const KEYS = REGIONS.map((r) => r.id);
 
@@ -130,8 +130,9 @@ test('the whole village can be walked from a keyboard alone', () => {
     }
   };
   walk('B A C A'); // Find the Note, and back to the road
-  walk('G F E D F D'); // Scale Run
-  walk('E F G A B C D E G'); // back east, through the first gate
+  walk('G F D G F E A G F E A G F E D C G F E G'); // the jetty, leaps across the pond and through the mist, to Scale Run
+  walk('E F G C D E F G A E B D A'); // back round the south bank, then the shortcut: leap, leap, a third, leap to the road
+  walk('B C D E F G A B C D E G'); // back east, through the first gate
   walk('B D F A G F E D F D E F G A B C D E'); // up to the lane, the chord house, then east to the IV gate
   assert.equal(w.gateHere().numeral, 'IV');
   w.held([65, 69, 72]);
@@ -170,4 +171,85 @@ test('signs speak in the key of the village', () => {
   assert.equal(f.here.name, 'D');
   assert.match(f.talk().text, /South of F lies D/);
   assert.ok(mapFor('G').talkers.some((t) => /G major/.test(t.text)));
+});
+
+// A tiny village drawn in code: Start at the origin, then stones at (x, y).
+const tiny = (cells) => ({
+  id: 't',
+  w: 9,
+  h: 9,
+  fields: { key: 'C' },
+  entities: [{ id: 'start', kind: 'Start', cx: 4, cy: 4, fields: {} }, ...cells.map(([cx, cy], i) => ({ id: `s${i}`, kind: 'Stone', cx, cy, fields: {} }))],
+});
+
+test('two stones north with nothing between is a leap a 5th up; two south a 5th down', () => {
+  const map = buildMap(tiny([[4, 2], [4, 6]]), regionById('C').scale, 'C');
+  const w = new World(map);
+  assert.deepEqual(w.options().map((o) => [o.dir, o.leap, o.node.name]), [['n', true, 'G'], ['s', true, 'F']]);
+  const [step] = w.noteOn(67);
+  assert.equal(step.type, 'step');
+  assert.equal(step.leap, true);
+  assert.equal(w.here.name, 'G');
+  assert.equal(play(w, 'C')[0].leap, true); // and back down
+  const g = new World(buildMap(tiny([[4, 2], [4, 6]]), regionById('G').scale, 'G'));
+  assert.deepEqual(g.options().map((o) => o.node.name), ['D', 'C']);
+});
+
+test('a stone between is stepped on, never leapt over', () => {
+  const map = buildMap(tiny([[4, 3], [4, 2]]), regionById('C').scale, 'C');
+  assert.deepEqual(map.nodes.get('start').next.map((x) => [x.dir, !!x.leap]), [['n', false]]);
+  assert.deepEqual(new World(map).noteOn(67).map((e) => e.type), ['bump']);
+});
+
+test('a gate cannot be leapt to', () => {
+  const level = tiny([[4, 5], [3, 2], [5, 2]]);
+  level.entities.push({ id: 'g', kind: 'Gate', cx: 4, cy: 2, fields: { opens: 'Wins', needs: 1 } });
+  assert.ok(validate(buildMap(level, regionById('C').scale, 'C')).some((s) => /leapt to/.test(s)));
+});
+
+test('in C, every leap is a perfect 5th, in every key', () => {
+  for (const r of REGIONS) {
+    const map = buildMap(project.levels[0], r.scale, r.id);
+    for (const n of map.nodes.values()) {
+      for (const x of n.next.filter((x) => x.leap)) {
+        const o = map.nodes.get(x.id);
+        const up = x.dir === 'n' ? o.pc - n.pc : n.pc - o.pc;
+        assert.equal(((up % 12) + 12) % 12, 7, `${r.id}: ${n.name} to ${o.name} at ${n.cx},${n.cy}`);
+      }
+    }
+  }
+});
+
+test('the village needs leaps: without them the pond and the Scale Run door are out of reach', () => {
+  const level = project.levels[0];
+  const off = buildMap(level, regionById('C').scale, 'C', { leaps: false });
+  const all = reach(off, () => true);
+  const lost = [...off.nodes.values()].filter((n) => !all.has(n.id));
+  assert.ok(lost.some((n) => n.kind === 'door' && n.game === 'run'));
+  assert.ok(lost.filter((n) => n.hidden).length >= 4, 'the mist is crossed by leaping');
+  assert.equal(validate(C(), { keys: KEYS }).length, 0);
+});
+
+test('leaps never get round a gate: the roads out stay shut until all five games are won', () => {
+  const map = C();
+  for (let wins = 0; wins < 5; wins++) {
+    const seen = reach(map, (g) => g.opens === 'chord' || g.needs <= wins);
+    const exits = [...map.nodes.values()].filter((n) => n.kind === 'exit' && seen.has(n.id));
+    assert.deepEqual(exits, [], `with ${wins} wins`);
+  }
+  const north = reach(map, (g) => g.opens === 'chord');
+  assert.ok(![...map.nodes.values()].some((n) => n.kind === 'door' && n.game === 'chord' && north.has(n.id)));
+});
+
+test('the jetty explains the leap, and the shortcut back to the road opens from inside', () => {
+  const w = new World(C());
+  play(w, 'B A G F D');
+  assert.equal(w.here.cy, 14);
+  assert.match(w.talk().text, /From D, play G/);
+  assert.deepEqual(w.options().map((o) => [o.leap, o.node.name]), [[false, 'F'], [true, 'G']]);
+  // From the road, the shortcut's far end is hidden in mist: no note is shown.
+  const road = new World(C());
+  play(road, 'B A G F E D C B A');
+  const s = road.options().find((o) => o.leap);
+  assert.equal(s.known, false);
 });

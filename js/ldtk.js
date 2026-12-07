@@ -17,6 +17,8 @@ export function parseProject(json) {
   const levels = (json.levels ?? []).map((lv) => {
     const layers = [];
     const entities = [];
+    const water = new Set(); // "x,y" cells painted on an IntGrid layer named Water
+
     let grid = json.defaultGridSize ?? 16;
     // LDtk lists the top layer first; draw order is the reverse.
     for (const li of [...(lv.layerInstances ?? [])].reverse()) {
@@ -32,6 +34,10 @@ export function parseProject(json) {
           });
         }
         continue;
+      }
+      if (li.__type === 'IntGrid' && li.__identifier === 'Water') {
+        const w = li.__cWid;
+        (li.intGridCsv ?? []).forEach((v, i) => v && water.add(`${i % w},${Math.floor(i / w)}`));
       }
       const tiles = [...(li.gridTiles ?? []), ...(li.autoLayerTiles ?? [])];
       if (!tiles.length) continue;
@@ -51,6 +57,7 @@ export function parseProject(json) {
       bg: lv.__bgColor ?? json.defaultLevelBgColor ?? '#000',
       layers,
       entities,
+      water,
     };
   });
   return { tilesets, entityTiles, levels };

@@ -10,6 +10,11 @@ const FENCE_ACROSS = 81; // bars a path running north-south
 const FENCE_ALONG = 59; // bars a path running east-west
 const FOG = [13, 24, 20];
 const HUES = [48, 22, 340, 285, 205, 165, 110]; // one per scale degree
+// The pond's colours, as in pond.js.
+const WATER = '#2b6f9e';
+const SAND = '#d9c38c';
+const LIP = '#1d4a6b';
+const RIPPLE = 'rgba(190,230,255,0.35)';
 
 const ease = (p) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -96,7 +101,7 @@ export class Overworld {
     const nodes = this.world.map.nodes;
     for (const e of events) {
       if (e.type === 'step') {
-        this.hops.push({ from: nodes.get(e.from), to: nodes.get(e.to), t0: null });
+        this.hops.push({ from: nodes.get(e.from), to: nodes.get(e.to), leap: !!e.leap, t0: null });
         this._fogTarget();
       } else if (e.type === 'bump') {
         this.fx.push({ kind: 'shake', t0: this.now, dur: 260 });
@@ -289,17 +294,28 @@ export class Overworld {
     const hop = this.hops[0];
     if (hop) {
       if (hop.t0 === null) hop.t0 = ms;
-      const dur = this.hops.length > 2 ? 90 : 170;
+      // A leap takes twice as long and rises about a tile.
+      const dur = (this.hops.length > 2 ? 90 : 170) * (hop.leap ? 2 : 1);
       const p = clamp((ms - hop.t0) / dur, 0, 1);
       const q = ease(p);
       this.pos = { x: hop.from.cx + (hop.to.cx - hop.from.cx) * q, y: hop.from.cy + (hop.to.cy - hop.from.cy) * q };
-      lift = Math.sin(Math.PI * p) * 0.34;
+      lift = Math.sin(Math.PI * p) * (hop.leap ? 0.85 : 0.34);
       if (hop.to.cx !== hop.from.cx) this.face = hop.to.cx > hop.from.cx ? 1 : -1;
+      // Passing over water, the leap's shadow stirs it.
+      if (hop.leap && p >= 0.5 && !hop.splashed) {
+        hop.splashed = true;
+        const mx = (hop.from.cx + hop.to.cx) / 2;
+        const my = (hop.from.cy + hop.to.cy) / 2;
+        if (level.water?.has(`${mx},${my}`)) {
+          this.fx.push({ kind: 'ripple', x: mx, y: my, t0: ms, dur: 700 });
+          this.fx.push({ kind: 'ripple', x: mx, y: my, t0: ms + 160, dur: 700 });
+        }
+      }
       if (p >= 1) {
         this.hops.shift();
         this.pos = { x: hop.to.cx, y: hop.to.cy };
         this.fx.push({ kind: 'ring', x: hop.to.cx, y: hop.to.cy, hue: HUES[hop.to.degree], t0: ms, dur: 520 });
-        this.fx.push({ kind: 'land', t0: ms, dur: 150 });
+        this.fx.push({ kind: 'land', t0: ms, dur: hop.leap ? 200 : 150, amt: hop.leap ? 0.24 : 0.16 });
       }
     }
     this.fx = this.fx.filter((f) => ms - f.t0 < f.dur);
@@ -312,7 +328,7 @@ export class Overworld {
         ox += f.dx * Math.sin(p * Math.PI) * T * 0.3;
         oy += f.dy * Math.sin(p * Math.PI) * T * 0.3;
       }
-      if (f.kind === 'land') squash = Math.sin(p * Math.PI) * 0.16;
+      if (f.kind === 'land') squash = Math.sin(p * Math.PI) * f.amt;
     }
     const k = 1 - Math.exp(-dt / 140);
     this.cam.x += (this.pos.x - this.cam.x) * k;
@@ -330,16 +346,21 @@ export class Overworld {
     const first = { x: Math.max(0, Math.floor(-x0 / T)), y: Math.max(0, Math.floor(-y0 / T)) };
     const lastCell = { x: Math.min(level.w - 1, Math.floor((canvas.width - x0) / T)), y: Math.min(level.h - 1, Math.floor((canvas.height - y0) / T)) };
     const inView = (cx, cy) => cx >= first.x && cy >= first.y && cx <= lastCell.x && cy <= lastCell.y;
-    for (const layer of level.layers) {
+    // The water lies on the ground and under the props.
+    const under = Math.max(0, level.layers.findIndex((l) => l.name === 'Ground'));
+    if (!level.layers.length) this._water(ms, x0, y0, first, lastCell);
+    level.layers.forEach((layer, i) => {
       const set = this.images[layer.ts];
-      if (!set) continue;
-      for (const t of layer.tiles) {
-        const cx = t.x / TILE;
-        const cy = t.y / TILE;
-        if (!inView(Math.floor(cx), Math.floor(cy))) continue;
-        ctx.drawImage(set.img, t.sx, t.sy, TILE, TILE, x0 + Math.round(cx * T), y0 + Math.round(cy * T), T, T);
+      if (set) {
+        for (const t of layer.tiles) {
+          const cx = t.x / TILE;
+          const cy = t.y / TILE;
+          if (!inView(Math.floor(cx), Math.floor(cy))) continue;
+          ctx.drawImage(set.img, t.sx, t.sy, TILE, TILE, x0 + Math.round(cx * T), y0 + Math.round(cy * T), T, T);
+        }
       }
-    }
+      if (i === under) this._water(ms, x0, y0, first, lastCell);
+    });
 
     const fogAt = (n) => this.fog[n.cx + n.cy * level.w] ?? 1;
     for (const n of map.nodes.values()) {
@@ -391,7 +412,9 @@ export class Overworld {
     }
 
     // The ways on from here, each named by the note that takes you there.
+    // A leap gets a faint dotted arc to show it is a jump, not a walk.
     if (!this.hops.length) {
+      for (const o of world.options()) if (o.leap && !o.shut) this._leapArc(world.here, o.node, ms);
       for (const o of world.options()) {
         if (o.shut) continue;
         const bob = Math.round(Math.sin(ms / 300 + o.node.cx + o.node.cy) * this.S * 0.6);
@@ -402,6 +425,15 @@ export class Overworld {
 
     for (const f of this.fx) {
       const p = (ms - f.t0) / f.dur;
+      if (p < 0) continue;
+      if (f.kind === 'ripple') {
+        const [x, y] = this._at(f.x, f.y);
+        ctx.strokeStyle = `rgba(200,240,255,${(0.9 * (1 - p)).toFixed(3)})`;
+        ctx.lineWidth = this.S * (1.4 - p * 0.6);
+        ctx.beginPath();
+        ctx.ellipse(x + T / 2, y + T / 2, T * (0.12 + p * 0.38), T * (0.06 + p * 0.22), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       if (f.kind === 'ring') {
         const [x, y] = this._at(f.x, f.y);
         ctx.strokeStyle = `hsla(${f.hue} 90% 68% / ${(1 - p).toFixed(3)})`;
@@ -423,7 +455,8 @@ export class Overworld {
     const [px, py] = this._at(this.pos.x, this.pos.y);
     ctx.fillStyle = 'rgba(0,0,0,0.28)';
     ctx.beginPath();
-    ctx.ellipse(px + T / 2 + ox, py + T * 0.9 + oy, T * (0.3 - lift * 0.22), T * (0.11 - lift * 0.08), 0, 0, Math.PI * 2);
+    const high = Math.min(lift, 0.6); // a leap's shadow stops shrinking at a hop's height and a half
+    ctx.ellipse(px + T / 2 + ox, py + T * 0.9 + oy, T * (0.3 - high * 0.3), T * (0.11 - high * 0.1), 0, 0, Math.PI * 2);
     ctx.fill();
     const idle = this.hops.length ? 0 : Math.round(Math.sin(ms / 380) * 0.5 + 0.5) * -this.S;
     this._tile(this.dungeon, PLAYER_TILE, this.pos.x, this.pos.y, { ox, oy: oy + idle - lift * T - T * 0.12, flip: this.face < 0, sx: 1 + squash, sy: 1 - squash });
@@ -440,6 +473,119 @@ export class Overworld {
         const avoid = [world.here, ...world.options().map((o) => o.node)];
         this._bubble(talk.text, from.cx, from.cy - (talk.kind === 'gate' && !below ? 0.75 : 0), below, avoid);
       }
+    }
+  }
+
+  // The pond: water on the cells of level.water, a sandy bank and a dark lip
+  // where it meets the land, ripples drifting across and the odd glint. All
+  // on the art's pixel grid, as pond.js draws its water.
+  _water(ms, x0, y0, first, last) {
+    const water = this.level.water;
+    if (!water?.size) return;
+    const ctx = this.ctx;
+    const S = this.S;
+    const T = TILE * S;
+    const wet = (x, y) => water.has(`${x},${y}`);
+    const cells = [];
+    for (const key of water) {
+      const [cx, cy] = key.split(',').map(Number);
+      if (cx >= first.x - 1 && cy >= first.y - 1 && cx <= last.x + 1 && cy <= last.y + 1) cells.push([cx, cy]);
+    }
+    if (!cells.length) return;
+    const sand = 2 * S;
+    const at = (cx, cy) => [x0 + cx * T, y0 + cy * T];
+
+    ctx.fillStyle = WATER;
+    for (const [cx, cy] of cells) ctx.fillRect(...at(cx, cy), T, T);
+
+    // Ripples and glints, kept off the banks.
+    ctx.save();
+    ctx.beginPath();
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const [cx, cy] of cells) {
+      const [x, y] = at(cx, cy);
+      const l = wet(cx - 1, cy) ? 0 : sand + S;
+      const r = wet(cx + 1, cy) ? 0 : sand + S;
+      const t = wet(cx, cy - 1) ? 0 : sand + S;
+      const b = wet(cx, cy + 1) ? 0 : sand + S;
+      ctx.rect(x + l, y + t, T - l - r, T - t - b);
+      minX = Math.min(minX, cx);
+      minY = Math.min(minY, cy);
+      maxX = Math.max(maxX, cx);
+      maxY = Math.max(maxY, cy);
+    }
+    ctx.clip();
+    const [bx, by] = at(minX, minY);
+    const bw = (maxX - minX + 1) * TILE; // in art pixels
+    const bh = (maxY - minY + 1) * TILE;
+    ctx.fillStyle = RIPPLE;
+    const count = Math.ceil(bw * bh / 90);
+    for (let i = 0; i < count; i++) {
+      const u = Math.floor(((i * 37 + ms * 0.006 * (1 + (i % 3))) % (bw + 8)) - 4);
+      const v = (i * 53 + 3) % bh;
+      ctx.fillRect(bx + u * S, by + v * S, S * (3 + (i % 3)), S);
+    }
+    for (const [cx, cy] of cells) {
+      const h = ((cx * 73856093) ^ (cy * 19349663)) >>> 0;
+      if (Math.sin(ms / 650 + (h % 628) / 100) < 0.93) continue;
+      const [x, y] = at(cx, cy);
+      ctx.fillStyle = '#e8f8ff';
+      ctx.fillRect(x + (4 + (h % 8)) * S, y + (4 + ((h >> 5) % 8)) * S, S, S);
+    }
+    ctx.restore();
+
+    // The banks: lips first, then sand over them, so corners come out clean.
+    for (const pass of [0, 1]) {
+      ctx.fillStyle = pass ? SAND : LIP;
+      const d = pass ? sand : sand + S;
+      for (const [cx, cy] of cells) {
+        const [x, y] = at(cx, cy);
+        const n = !wet(cx, cy - 1);
+        const s = !wet(cx, cy + 1);
+        const w = !wet(cx - 1, cy);
+        const e = !wet(cx + 1, cy);
+        if (n) ctx.fillRect(x, y, T, d);
+        if (s) ctx.fillRect(x, y + T - d, T, d);
+        if (w) ctx.fillRect(x, y, d, T);
+        if (e) ctx.fillRect(x + T - d, y, d, T);
+        // Inside corners, where land touches only diagonally.
+        if (!n && !w && !wet(cx - 1, cy - 1)) ctx.fillRect(x, y, d, d);
+        if (!n && !e && !wet(cx + 1, cy - 1)) ctx.fillRect(x + T - d, y, d, d);
+        if (!s && !w && !wet(cx - 1, cy + 1)) ctx.fillRect(x, y + T - d, d, d);
+        if (!s && !e && !wet(cx + 1, cy + 1)) ctx.fillRect(x + T - d, y + T - d, d, d);
+      }
+    }
+  }
+
+  // A quiet dotted arc from the player to a stone a leap away, bowed to one
+  // side, its dots drifting toward the stone.
+  _leapArc(from, to, ms) {
+    const ctx = this.ctx;
+    const S = this.S;
+    const T = TILE * S;
+    const [ax, ay] = this._at(from.cx, from.cy);
+    const [bx, by] = this._at(to.cx, to.cy);
+    const x1 = ax + T / 2;
+    const y1 = ay + T / 2;
+    const x2 = bx + T / 2;
+    const y2 = by + T / 2;
+    // Bowed sideways, as a leap north or south would be a straight line.
+    const bow = T * 0.6;
+    const dots = 9;
+    const drift = (ms / 1400) % 1;
+    const s = Math.max(2, Math.round(S * 1.5));
+    for (let i = 0; i < dots; i++) {
+      const t = 0.08 + ((i + drift) / dots) * 0.84;
+      const x = x1 + (x2 - x1) * t + Math.sin(Math.PI * t) * bow;
+      const y = y1 + (y2 - y1) * t;
+      const fade = Math.min(1, 2.5 * Math.sin(Math.PI * ((t - 0.08) / 0.84)));
+      ctx.fillStyle = `rgba(13,24,20,${(0.3 * fade).toFixed(3)})`;
+      ctx.fillRect(Math.round(x - s / 2), Math.round(y - s / 2) + S, s, s);
+      ctx.fillStyle = `rgba(255,253,246,${(0.9 * fade).toFixed(3)})`;
+      ctx.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s, s);
     }
   }
 
