@@ -519,7 +519,7 @@ export class Overworld {
     if (!this.hops.length) {
       const talk = world.talk();
       if (talk) {
-        const from = map.nodes.get(talk.from) ?? map.talkers.find((t) => t.id === talk.from);
+        const from = map.nodes.get(talk.from) ?? [...map.talkers, ...(map.things ?? [])].find((t) => t.id === talk.from);
         // A speaker to the south talks from below, so the bubble never covers the player.
         const below = from.cy > world.here.cy;
         // Keep clear of the player, the ways on, and the names over doors.
