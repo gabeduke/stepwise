@@ -409,7 +409,7 @@ function closeLevels() {
 
 function showHelp() {
   $('help-panel').innerHTML = `<h2>How to play</h2>
-    <p><b>In the village</b> every stone is a note. Play the note of a stone beside you to step onto it: east is a step up the scale, west a step down, north a third up, south a third down. Hold a chord to open a chord gate. Doors lead to the games.</p>
+    <p><b>In the village</b> every stone is a note. Play the note of a stone beside you to step onto it: east is a step up the scale, west a step down, north a third up, south a third down. Two stones north or south with water between is a leap: a 5th up or down. Hold a chord to open a chord gate. Doors lead to the games.</p>
     <p><b>In a key's games</b> you play notes: on a MIDI keyboard, on the piano on screen, or on the <kbd>A</kbd> row (<kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> are the white keys from middle C, <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> the black). <kbd>r</kbd> hears the clue again, <kbd>n</kbd> switches the piano's labels between note names and laptop keys, <kbd>Esc</kbd> opens the map.</p>
     <p>A MIDI keyboard also drives the map and the cards: play the note shown beside a choice, or any note to press the main button.</p>
     <p><b>On a spire</b> each stone is one semitone and you move by interval, named the way musicians name it. Playing a note leaps to it.</p>
@@ -535,7 +535,7 @@ function showWorld(key = region?.id ?? progress.village ?? 'C') {
   document.documentElement.style.setProperty('--accent', regionAccent(region));
   $('lvl-id').textContent = region.name;
   $('lvl-title').textContent = 'The Village';
-  $('tips').innerHTML = ['Play a stone\'s note to step onto it.', 'East: one step up the scale. West: one step down.', 'North: a third up. South: a third down.', 'Hold a chord to open a chord gate.']
+  $('tips').innerHTML = ['Play a stone\'s note to step onto it.', 'East: one step up the scale. West: one step down.', 'North: a third up. South: a third down.', 'Two north, over water: a 5th up. Two south: a 5th down.', 'Hold a chord to open a chord gate.']
     .map((t) => `<li>${t}</li>`)
     .join('');
   saveWhere({ mode: 'world', key });
