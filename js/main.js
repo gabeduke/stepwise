@@ -9,6 +9,7 @@ import { Drill } from './drills.js';
 import { Piano, noteLabels } from './piano.js';
 import { REGIONS, activityById, isCleared, isOpen, regionById, regionByPc } from './regions.js';
 import { Village } from './village.js';
+import { keyOfPlace } from './ldtk.js';
 import { MidiNotes, listensTo } from './midi.js';
 import { Pond } from './pond.js';
 import { installButton, keepSaves, registerServiceWorker } from './pwa.js';
@@ -41,6 +42,7 @@ let viaDoor = false; // the game in play was entered through a village door
 let drill = null;
 let activity = null; // the map activity in play, if any
 let region = null; // its key; null in the old spires
+let place = null; // where in the world the player walks: a key's village ('C') or an area ('C:Meadow')
 let mapRegion = null; // the key whose activities the map is showing
 let mapMsg = '';
 let revealed = []; // keys the last win lifted the fog from
@@ -48,8 +50,19 @@ let cardAt = 0;
 const held = new Set(); // notes held down on a controller or the key row
 const latched = new Set(); // notes tapped on in a chord game
 
-// The computer keyboard as one octave of piano, from middle C.
-const KEY_ROW = { KeyA: 60, KeyW: 61, KeyS: 62, KeyE: 63, KeyD: 64, KeyF: 65, KeyT: 66, KeyG: 67, KeyY: 68, KeyH: 69, KeyU: 70, KeyJ: 71, KeyK: 72 };
+// The computer keyboard as one octave of piano, from middle C. `z` and `x`
+// move it an octave down or up (C3 to C5 and one above), as in most music apps.
+const KEY_ROW_BASE = { KeyA: 60, KeyW: 61, KeyS: 62, KeyE: 63, KeyD: 64, KeyF: 65, KeyT: 66, KeyG: 67, KeyY: 68, KeyH: 69, KeyU: 70, KeyJ: 71, KeyK: 72 };
+let rowShift = 0;
+const KEY_ROW = new Proxy(KEY_ROW_BASE, { get: (t, code) => (t[code] === undefined ? undefined : t[code] + rowShift) });
+function shiftRow(by) {
+  const next = Math.max(-12, Math.min(12, rowShift + by));
+  if (next === rowShift) return;
+  for (const m of [...held]) noteOff(m); // let go of anything held under the old octave
+  rowShift = next;
+  if (labelKind === 'laptop') labelPiano();
+  say(`The <kbd>A</kbd> row now starts at ${['C3', 'C4', 'C5'][rowShift / 12 + 1]}. <kbd>z</kbd> and <kbd>x</kbd> move it.`);
+}
 const piano = new Piano($('piano'), {
   onDown: tapDown,
   onUp: tapUp,
@@ -58,7 +71,7 @@ const piano = new Piano($('piano'), {
 // The piano's keys show the notes' names in the key being played, or which
 // laptop key plays each one. `n` or the Labels button swaps them; the choice is kept.
 const LABELS = 'stepwise.labels';
-const LAPTOP_LABELS = Object.fromEntries(Object.entries(KEY_ROW).map(([code, midi]) => [midi, { lines: [code.slice(3)] }]));
+const laptopLabels = () => Object.fromEntries(Object.entries(KEY_ROW_BASE).map(([code, midi]) => [midi + rowShift, { lines: [code.slice(3)] }]));
 let labelKind = 'notes';
 try {
   if (localStorage.getItem(LABELS) === 'laptop') labelKind = 'laptop';
@@ -66,7 +79,7 @@ try {
 
 function labelPiano() {
   const laptop = labelKind === 'laptop';
-  piano.setLabels(laptop ? LAPTOP_LABELS : noteLabels(piano.low, piano.high, region?.scale), labelKind);
+  piano.setLabels(laptop ? laptopLabels() : noteLabels(piano.low, piano.high, region?.scale), labelKind);
   $('btn-labels').textContent = laptop ? 'Labels: A S D' : 'Labels: notes';
 }
 
@@ -93,7 +106,7 @@ function saveWhere(where) {
   progress.where = where;
   saveProgress();
 }
-const afterWin = () => (viaDoor ? { mode: 'world', key: region.id } : { mode: 'map', key: region?.id ?? null });
+const afterWin = () => (viaDoor ? { mode: 'world', key: place ?? region.id } : { mode: 'map', key: region?.id ?? null });
 
 function saveProgress() {
   try {
@@ -271,8 +284,8 @@ function showTitle() {
   const back = Object.keys(progress.stars).length > 0 || !!progress.where || !!progress.world;
   const welcome = back
     ? `<p>Welcome back. ${whereWords()}</p>`
-    : `<p>Every stone in the village is a note. <b>Play the note of a stone beside you and you step onto it.</b></p>
-     <p>You start in <b>C major</b>, where every note is a white key. Its houses hold short games, its gates open to chords, and its roads lead on around the circle of fifths.</p>`;
+    : `<p>Every town used to sing in its own key. Then the music went quiet. You are an apprentice tuner from <b>C</b>, the plainest town: every note a white key.</p>
+     <p>Every stone is a note. <b>Play the note of a stone beside you and you step onto it.</b> Your walk starts in the meadow above the town.</p>`;
   showCard(
     `<p class="eyebrow">A music theory adventure</p>
      <h2 class="logo">Stepwise</h2>
@@ -297,7 +310,7 @@ function showTitle() {
 function askStartOver() {
   showCard(
     `<h2>Start over?</h2>
-     <p>This forgets every star you have won and where you were, and starts you again at the beginning of the C village. It cannot be undone.</p>
+     <p>This forgets every star you have won and where you were, and starts you again in the meadow above C. It cannot be undone.</p>
      <div class="row"><button data-go class="primary">Keep my game <kbd>Enter</kbd></button><button data-do="wipe">Start over</button></div>`,
     showTitle,
   );
@@ -337,8 +350,10 @@ function whereWords() {
     return `You were playing <b>${a.title}</b> in ${regionById(w.id.split(':')[0]).name}${done ? `, ${done} done` : ''}.`;
   }
   if (w?.mode === 'spire') return `You were climbing <b>${a?.title ?? LEVELS.find((l) => l.id === w.id)?.title ?? 'a spire'}</b>. It starts again from the bottom.`;
-  const key = w?.mode === 'world' ? w.key : progress.village;
-  return key ? `You were in the village of <b>${regionById(key).name}</b>.` : '';
+  const at = w?.mode === 'world' ? w.key : progress.village;
+  if (!at) return '';
+  const r = regionById(keyOfPlace(at));
+  return at.includes(':') ? `You were in <b>${placeTitle(at)}</b>, outside ${r.name}.` : `You were in the village of <b>${r.name}</b>.`;
 }
 
 function showIntro() {
@@ -429,7 +444,8 @@ function closeLevels() {
 function showHelp() {
   $('help-panel').innerHTML = `<h2>How to play</h2>
     <p><b>In the village</b> every stone is a note. Play the note of a stone beside you to step onto it: east is a step up the scale, west a step down, north a third up, south a third down. Two stones north or south with water between is a leap: a 5th up or down. Hold a chord to open a chord gate. Doors lead to the games.</p>
-    <p><b>In a key's games</b> you play notes: on a MIDI keyboard, on the piano on screen, or on the <kbd>A</kbd> row (<kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> are the white keys from middle C, <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> the black). <kbd>r</kbd> hears the clue again, <kbd>n</kbd> switches the piano's labels between note names and laptop keys, <kbd>Esc</kbd> opens the map.</p>
+    <p>You stand on the key you last played. A step may be played in any octave, but a 3rd or a leap goes the way the map goes: <b>north is up the keyboard, south is down</b>. Out of keys? Play the note you stand on in another octave: your hand moves there and you stay put.</p>
+    <p><b>In a key's games</b> you play notes: on a MIDI keyboard, on the piano on screen, or on the <kbd>A</kbd> row (<kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> are the white keys from middle C, <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> the black; <kbd>z</kbd> and <kbd>x</kbd> move the row an octave down or up). <kbd>r</kbd> hears the clue again, <kbd>n</kbd> switches the piano's labels between note names and laptop keys, <kbd>Esc</kbd> opens the map.</p>
     <p>A MIDI keyboard also drives the map and the cards: play the note shown beside a choice, or any note to press the main button.</p>
     <p><b>On a spire</b> each stone is one semitone and you move by interval, named the way musicians name it. Playing a note leaps to it.</p>
     <table>
@@ -528,24 +544,49 @@ const village = new Village($('world'), {
     return a ? { title: a.title, won: progress.stars[a.id] > 0 } : null;
   },
   wins: (key) => winsIn(regionById(key)),
-  saved: (key) => progress.world?.[key] ?? null,
+  saved: (at) => progress.world?.[at] ?? null,
+  // A new game starts with steps alone. A save from before moves were learned
+  // walks with steps and 3rds; the village adds the leap if it has been past the jetty.
+  moves: () => progress.moves ?? (progress.world || Object.keys(progress.stars).length ? ['step', '3rd'] : ['step']),
+  learn: (moves) => {
+    progress.moves = moves;
+    saveProgress();
+  },
   save: (key, snapshot) => {
-    (progress.world ??= {})[key] = snapshot;
+    (progress.world ??= {})[key] = snapshot; // key: the place
     progress.village = key;
     saveProgress();
   },
-  moved: () => worldMoved(),
+  moved: (events) => worldMoved(events),
   enter: (key, game) => {
     startActivity(activityById(`${key}:${game}`));
     viaDoor = true;
   },
-  exit: (to) => showRoad(to),
+  exit: (to) => (village.has(to) ? arrive(to) : showRoad(to)),
 });
 
-// Walk the village of a key. Falls back to the map if its world is missing.
-function showWorld(key = region?.id ?? progress.village ?? 'C') {
-  if (!village.has(key)) key = 'C';
-  if (!village.has(key)) return showMap();
+// A new game starts in the opening area before C, if the world has one.
+const FIRST_PLACE = 'C:Meadow';
+const homePlace = () => progress.village ?? (village.has(FIRST_PLACE) ? FIRST_PLACE : 'C');
+const AREA_TITLES = { Meadow: 'The Meadow' };
+const placeTitle = (p) => {
+  const area = String(p).split(':')[1];
+  return area ? AREA_TITLES[area] ?? area : 'The Village';
+};
+
+// Walking off one place's road into the next.
+function arrive(to) {
+  showWorld(to);
+  say(`${placeTitle(to)} of ${region.name}.`, 'good');
+}
+
+// Walk a place: a key's village or an area beside it. Falls back to the map
+// if the world is missing.
+function showWorld(to = place ?? homePlace()) {
+  if (!village.has(to)) to = 'C';
+  if (!village.has(to)) return showMap();
+  const key = keyOfPlace(to);
+  place = to;
   mode = 'world';
   region = regionById(key);
   activity = null;
@@ -561,24 +602,52 @@ function showWorld(key = region?.id ?? progress.village ?? 'C') {
   say('');
   document.documentElement.style.setProperty('--accent', regionAccent(region));
   $('lvl-id').textContent = region.name;
-  $('lvl-title').textContent = 'The Village';
-  $('tips').innerHTML = ['Play a stone\'s note to step onto it.', 'East: one step up the scale. West: one step down.', 'North: a third up. South: a third down.', 'Two north, over water: a 5th up. Two south: a 5th down.', 'Hold a chord to open a chord gate.']
+  $('lvl-title').textContent = placeTitle(to);
+  $('tips').innerHTML = ['Play a stone\'s note to step onto it.', 'East: one step up the scale. West: one step down.', 'North: a third up the keyboard. South: a third down.', 'Two north, over water: a 5th up. Two south: a 5th down.', 'Out of keys? Play the note you stand on in another octave.', 'Hold a chord to open a chord gate.']
     .map((t) => `<li>${t}</li>`)
     .join('');
-  saveWhere({ mode: 'world', key });
-  const opened = village.open(key);
+  saveWhere({ mode: 'world', key: to });
+  const opened = village.open(to);
   worldMoved();
   if (opened.length) say(opened.length > 1 ? 'Gates have opened.' : 'A gate has opened.', 'good');
 }
 
-// After every step: fresh hints on the piano, and where you stand in the corner.
-function worldMoved() {
-  for (const m of latched) piano.setDown(m, held.has(m));
-  latched.clear();
+// After every note: fresh hints on the piano, where you stand in the corner,
+// and a word on anything that needs one.
+const DIR_WORD = { n: 'North', s: 'South', e: 'East', w: 'West' };
+const MOVE_LEARNED = {
+  '3rd': 'You can move by 3rds now: <b>north is a 3rd up</b>, south a 3rd down. Up and down the keyboard, the way the map goes.',
+  '5th': 'You can leap now: <b>two stones north is a 5th up</b>, two south a 5th down, over water or a gap.',
+};
+const keyName = (midi) => `${nameIn(midi)}${Math.floor(midi / 12) - 1}`;
+function worldMoved(events = []) {
+  const stepped = events.some((e) => e.type === 'step');
+  if (stepped || !events.length) {
+    for (const m of latched) piano.setDown(m, held.has(m));
+    latched.clear();
+  }
   piano.clearHints();
-  piano.hint(village.hints());
+  const h = village.hints();
+  // A way on that is off the keys on screen: light the note you stand on, in
+  // another octave, to move the hand there.
+  const off = h.midis.filter((m) => m < piano.low || m > piano.high);
+  piano.hint(off.length ? { midis: h.midis, pcs: [h.here] } : h);
   const s = village.state();
-  $('lvl-concept').textContent = `Standing on ${s.at.note} · ${s.wins} of 5 games won`;
+  $('lvl-concept').textContent = `Standing on ${s.at.note}${s.hand != null ? ` (${keyName(s.hand)})` : ''} · ${s.wins} of 5 games won`;
+  for (const e of events) {
+    if (e.type === 'wrong-way') {
+      const move = e.move === '5th' ? 'a 5th' : 'a 3rd';
+      say(`${DIR_WORD[e.dir]} is ${move} <b>${e.up ? 'up' : 'down'}</b> the keyboard: play the ${nameIn(e.want)} ${e.up ? 'above' : 'below'}, <b>${keyName(e.want)}</b>.${off.length ? ' Out of keys? Play the note you stand on in another octave first.' : ''}`, 'bad');
+    } else if (e.type === 'reset') {
+      say(`Your hand moves to ${keyName(e.midi)}. You stay where you are.`);
+    } else if (e.type === 'unlearned') {
+      say(e.move === '5th' ? 'That stone is a leap away, and you have not learned to leap yet.' : 'You have not learned that move yet.', 'bad');
+    } else if (e.type === 'learn') {
+      say(MOVE_LEARNED[e.move] ?? 'You learned a new move.', 'good');
+    } else if (e.type === 'step') {
+      say('');
+    }
+  }
 }
 
 // The end of a road out of the village.
@@ -823,7 +892,7 @@ function showRegionWin(e) {
      <p class="learned">${spire ? level.outro : activity.outro}</p>
      ${news}
      <div class="row"><button data-go class="primary">${viaDoor ? 'Back to the village' : next ? `Next: ${next.title}` : 'Back to the map'} <kbd>Enter</kbd></button><button data-do="replay">Play again</button><button data-do="map">Map</button></div>`,
-    () => (viaDoor ? showWorld(region.id) : next ? startActivity(next) : showMap(null)),
+    () => (viaDoor ? showWorld(place ?? region.id) : next ? startActivity(next) : showMap(null)),
   );
 }
 
@@ -1060,6 +1129,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (region && key === 'n') return toggleLabels();
+  if (region && (key === 'z' || key === 'x')) return shiftRow(key === 'z' ? -12 : 12);
   if (mode === 'world') {
     if (key === '?') return showHelp();
     if (key === 'Escape' || key === 'l') return showMap();
@@ -1071,7 +1141,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (mode === 'drill') {
     if (key === '?') return showHelp();
-    if (key === 'Escape') return viaDoor ? showWorld(region.id) : showMap();
+    if (key === 'Escape') return viaDoor ? showWorld(place ?? region.id) : showMap();
     if (key === 'Backspace') {
       e.preventDefault();
       return restart();
@@ -1243,12 +1313,12 @@ window.__stepwise = {
 
 // Put the village behind the title card once it has loaded (a spire until then).
 village.ready.then(() => {
-  const key = progress.village ?? 'C';
+  const key = homePlace();
   if (mode !== 'spire' || playing || $('card').hidden || !village.has(key)) return;
   document.body.classList.add('world-on');
   view.paused = true;
-  $('lvl-id').textContent = regionById(key).name;
-  $('lvl-title').textContent = 'The Village';
+  $('lvl-id').textContent = regionById(keyOfPlace(key)).name;
+  $('lvl-title').textContent = placeTitle(key);
   $('lvl-concept').textContent = '';
   $('tips').innerHTML = '';
   village.open(key);

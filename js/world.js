@@ -12,6 +12,13 @@
 // A stone's six ways out (four steps, two leaps) still carry six different
 // notes, none of them its own.
 //
+// Real keys: you stand on the key you last played. A move is the interval
+// from it, so north is up the keyboard and south is down. REAL says which
+// moves ask for the exact key: a step may be played in any octave (the hand
+// follows it), a 3rd or a 5th must go the way the map goes. Out of keys?
+// Play the note you stand on in another octave: that moves your hand, not
+// you. Until a first note is played the hand is free, and any octave will do.
+//
 // Pure: notes in, events out. The view animates them and decides nothing.
 
 const mod = (n, m) => ((n % m) + m) % m;
@@ -38,6 +45,11 @@ const cell = (x, y) => `${x},${y}`;
 // The moves the village knows, as js/progression.js names them (move:step …): a step
 // is east or west, a third north or south, a 5th the leap.
 export const WORLD_MOVES = ['step', '3rd', '5th'];
+// Which moves must be played on the real key, in the map's direction. A step
+// stays any-octave for now: a 7th up is a step down in another octave, so
+// steps go strict when the 7th joins the map (see js/progression.js).
+export const REAL = { step: false, '3rd': true, '5th': true };
+const SPAN = { step: 1, '3rd': 2, '5th': 4 }; // scale steps per move
 
 // level: one level from ldtk.js. scale: the key's seven notes, [{ pc, name }].
 // moves: the moves unlocked, so the tests can ask what can be reached without one.
@@ -58,7 +70,7 @@ export function buildMap(level, scale, key = level.fields.key, { moves = WORLD_M
   for (const e of level.entities) {
     const f = e.fields;
     if (TALKERS.has(e.kind)) {
-      talkers.push({ id: e.id, kind: e.kind.toLowerCase(), cx: e.cx, cy: e.cy, tile: f.tile ?? null, text: fill(f.text) });
+      talkers.push({ id: e.id, kind: e.kind.toLowerCase(), cx: e.cx, cy: e.cy, tile: f.tile ?? null, text: fill(f.text), teaches: f.teaches || null });
       continue;
     }
     const kind = NODE_KINDS[e.kind];
@@ -99,16 +111,25 @@ export function buildMap(level, scale, key = level.fields.key, { moves = WORLD_M
     for (const d of DIRS) {
       if (!can.has(d.dx ? 'step' : '3rd')) continue;
       const other = byCell.get(cell(n.cx + d.dx, n.cy + d.dy));
-      if (other) n.next.push({ dir: d.dir, id: other.id });
+      const move = d.dx ? 'step' : '3rd';
+      const up = d.dx > 0 || d.dy < 0;
+      if (other) n.next.push({ dir: d.dir, id: other.id, move, semis: span(scale, n.degree, SPAN[move], up) });
     }
     if (!can.has('5th')) continue;
     for (const d of LEAPS) {
       const over = cell(n.cx + d.dx / 2, n.cy + d.dy / 2);
       const other = byCell.get(cell(n.cx + d.dx, n.cy + d.dy));
-      if (other && !byCell.has(over)) n.next.push({ dir: d.dir, id: other.id, leap: true });
+      if (other && !byCell.has(over)) n.next.push({ dir: d.dir, id: other.id, leap: true, move: '5th', semis: span(scale, n.degree, 4, d.dy < 0) });
     }
   }
   return { key, id: level.id, w: level.w, h: level.h, nodes, byCell, talkers, start: start?.id ?? null, clashes, scale };
+}
+
+// Semitones from scale degree d, n scale steps up (or down).
+function span(scale, d, n, up) {
+  const from = scale[d].pc;
+  if (up) return mod(scale[(d + n) % 7].pc - from, 12) || 12;
+  return -(mod(from - scale[mod(d - n, 7)].pc, 12) || 12);
 }
 
 // The stones you could reach from the start. `passable(gate)` says whether a
@@ -190,10 +211,15 @@ export function validate(map, { keys = null, games = GAMES } = {}) {
 
 export class World {
   // saved: { at, visited: [ids], open: [ids] } from an earlier visit. wins:
-  // how many of this key's games have been won.
-  constructor(map, { saved = null, wins = 0 } = {}) {
+  // how many of this key's games have been won. moves: the moves learned so
+  // far (a Set, shared between villages, so a move learned in one is known in
+  // all). real: which moves ask for the real key (REAL).
+  constructor(map, { saved = null, wins = 0, moves = new Set(WORLD_MOVES), real = REAL } = {}) {
     this.map = map;
     this.wins = wins;
+    this.moves = moves;
+    this.real = real;
+    this.hand = null; // the real key stood on, once one has been played
     const has = (id) => map.nodes.has(id);
     this.at = saved && has(saved.at) ? saved.at : map.start;
     this.visited = new Set((saved?.visited ?? []).filter(has));
@@ -214,12 +240,28 @@ export class World {
     return node.kind !== 'gate' || this.open.has(node.id);
   }
 
-  // The stones one step or one leap away, with what the player may know of them.
-  options() {
-    return this.here.next.map(({ dir, id, leap }) => {
-      const node = this.map.nodes.get(id);
-      return { dir, leap: !!leap, node, shut: !this.isOpen(node), known: !node.hidden || this.visited.has(id) };
-    });
+  // Free the hand: the next note anchors it again, in any octave. For coming
+  // back into the village from somewhere the hand has been elsewhere.
+  release() {
+    this.hand = null;
+  }
+
+  // The stones one step or one leap away, by the moves learned so far, with
+  // what the player may know of them. `midi` is the key that moves there from
+  // the hand, once the hand is known.
+  options(all = false) {
+    return this.here.next
+      .filter((x) => all || this.moves.has(x.move))
+      .map(({ dir, id, leap, move, semis }) => {
+        const node = this.map.nodes.get(id);
+        return {
+          dir, leap: !!leap, move, semis, node,
+          midi: this.hand == null ? null : this.hand + semis,
+          real: !!this.real[move],
+          shut: !this.isOpen(node),
+          known: !node.hidden || this.visited.has(id),
+        };
+      });
   }
 
   // A shut gate beside the player, if any. A chord gate comes first: it can be
@@ -242,24 +284,53 @@ export class World {
     return events;
   }
 
-  // One note played, in any octave.
+  // One note played. The note you stand on rings, or, in another octave,
+  // moves your hand there. A neighbour's note moves you, on the real key where
+  // the move asks for it.
   noteOn(midi) {
     const pc = mod(midi, 12);
     const here = this.here;
-    if (pc === here.pc) return [{ type: 'ring', midi }];
+    if (pc === here.pc) {
+      const moved = this.hand != null && midi !== this.hand;
+      const event = moved ? { type: 'reset', midi, from: this.hand } : { type: 'ring', midi };
+      this.hand = midi;
+      return [event];
+    }
     const o = this.options().find((x) => x.node.pc === pc);
     // Beside a shut chord gate, a note of its chord is the chord being built.
     const gate = this.gateHere();
     if (gate?.chordPcs?.includes(pc) && (!o || o.shut)) return [{ type: 'tone', midi, gate: gate.id }];
-    if (!o) return [{ type: 'bump', midi }];
+    if (!o) {
+      // A way out you have not learned yet.
+      const later = this.options(true).find((x) => x.node.pc === pc && !this.moves.has(x.move));
+      return [later ? { type: 'unlearned', midi, move: later.move, dir: later.dir } : { type: 'bump', midi }];
+    }
     if (o.shut) return [{ type: 'blocked', midi, gate: o.node.id, dir: o.dir }];
+    if (o.real && o.midi != null && midi !== o.midi) {
+      return [{ type: 'wrong-way', midi, want: o.midi, dir: o.dir, move: o.move, up: o.semis > 0, node: o.node.id }];
+    }
     const first = !this.visited.has(o.node.id);
     this.at = o.node.id;
+    this.hand = midi;
     this.visited.add(this.at);
-    const events = [{ type: 'step', from: here.id, to: o.node.id, dir: o.dir, leap: o.leap, midi, first }];
+    const events = [{ type: 'step', from: here.id, to: o.node.id, dir: o.dir, leap: o.leap, move: o.move, midi, first }];
     if (o.node.kind === 'door') events.push({ type: 'enter', door: o.node.id, game: o.node.game });
     if (o.node.kind === 'exit') events.push({ type: 'exit', to: o.node.to });
+    events.push(...this.lessons());
     return events;
+  }
+
+  // A talker beside you who teaches a move you do not know yet teaches it now.
+  lessons() {
+    const here = this.here;
+    const out = [];
+    for (const t of this.map.talkers) {
+      if (!t.teaches || this.moves.has(t.teaches)) continue;
+      if (Math.abs(t.cx - here.cx) > 1 || Math.abs(t.cy - here.cy) > 1) continue;
+      this.moves.add(t.teaches);
+      out.push({ type: 'learn', move: t.teaches, from: t.id });
+    }
+    return out;
   }
 
   // The notes held down right now. Opens a chord gate beside the player.

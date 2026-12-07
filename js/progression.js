@@ -65,11 +65,14 @@ export const TILES = [
   { id: 'ledge', answers: ['move:7th'], name: 'a ledge only a 7th reaches' },
 ];
 
-// Steps and 3rds are both needed for the first door (Find the Note is a 3rd
-// north of the road). The opening area that will teach them before C is built
-// together with moving by real keys, and joins this list then: added earlier,
-// it would be the frontier with C built after it.
-export const STARTING = { keys: ['move:step', 'move:3rd'], note: 'Steps and 3rds are both needed to reach the first door.' };
+// You start with steps alone. The Meadow, the opening area before C, teaches
+// the 3rd, and the first door in C (Find the Note, a 3rd north of the road)
+// needs both.
+export const STARTING = {
+  keys: ['move:step'],
+  status: 'proposed',
+  note: 'Agreed on #14 was steps and 3rds. With the Meadow built, the 3rd is taught there instead, so only steps are given.',
+};
 export const START = STARTING.keys;
 
 // The keyboard range every move must fit, with one octave reset: two octaves.
@@ -99,11 +102,26 @@ const ANTICLOCKWISE = KEYS.slice(7).reverse(); // F B♭ E♭ A♭ D♭
 // The C village, as built in world/stepwise.ldtk. `at` picks out its place
 // there: a door by its game, a gate by its chord or its count of stars, an
 // exit by where it leads, a villager by what they say.
+// The Meadow, the opening area before the village (place C:Meadow). East is a
+// step up; a villager teaches the 3rd and the path drops down the hill by
+// them; a long stair of 3rds down needs the octave reset on a small keyboard;
+// two 3rds north lead out to the road into the village.
+const MEADOW = [
+  {
+    id: 'C:meadow-3rd', kind: 'lesson', title: 'The hill path', needs: ['move:step'], grants: ['move:3rd'], at: { says: 'drops down the hill by 3rds' },
+    status: 'proposed', note: 'The first lesson of the game, at the end of a lane walked by steps alone.',
+  },
+  {
+    id: 'C:meadow-road', kind: 'path', title: 'The road into C', needs: ['move:step', 'move:3rd'], grants: [], at: { exit: 'C' },
+    status: 'proposed', note: 'Down the hill by 3rds, back along it by steps, and up by 3rds to the road.',
+  },
+].map((c) => ({ ...c, village: 'C', place: 'C:Meadow' }));
+
 const C = [
   { id: 'C:find', kind: 'game', title: 'Find the Note', needs: ['move:step', 'move:3rd'], grants: [star('C', 'find')], at: { door: 'find' } },
   {
     id: 'C:jetty', kind: 'lesson', title: 'The jetty', needs: ['move:step', 'move:3rd'], grants: ['move:5th'], at: { says: 'you can leap it' },
-    note: 'The leap works anywhere today; the jetty is where it is explained. Locking it until then comes with moving by real keys.',
+    note: 'The villager on the jetty teaches it: until then a stone a leap away is not a way out.',
   },
   { id: 'C:run', kind: 'game', title: 'Scale Run', needs: ['move:step', 'move:3rd', 'move:5th'], grants: [star('C', 'run')], at: { door: 'run' }, tile: 'water' },
   {
@@ -168,6 +186,7 @@ function side(keys) {
 }
 
 export const CHALLENGES = [
+  ...MEADOW,
   ...C,
   ...side(CLOCKWISE),
   ...side(ANTICLOCKWISE),

@@ -82,9 +82,9 @@ export class Piano {
     }
   }
 
-  // Every key with one of these pitch classes.
-  keysFor({ pcs = [] }) {
-    return [...this.keys].filter(([m]) => pcs.includes(((m % 12) + 12) % 12)).map(([, k]) => k);
+  // Every key with one of these pitch classes, and these exact keys.
+  keysFor({ pcs = [], midis = [] }) {
+    return [...this.keys].filter(([m]) => midis.includes(m) || pcs.includes(((m % 12) + 12) % 12)).map(([, k]) => k);
   }
 
   setDown(midi, on) {

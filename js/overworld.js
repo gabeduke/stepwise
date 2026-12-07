@@ -110,6 +110,19 @@ export class Overworld {
         const g = nodes.get(e.gate);
         this.fx.push({ kind: 'lunge', dx: g.cx - this.world.here.cx, dy: g.cy - this.world.here.cy, t0: this.now, dur: 240 });
         this.fx.push({ kind: 'rattle', gate: g.id, t0: this.now, dur: 320 });
+      } else if (e.type === 'wrong-way') {
+        // The right note in the wrong octave: a nudge the way the key lies.
+        const n = nodes.get(e.node);
+        this.fx.push({ kind: 'lunge', dx: (n.cx - this.world.here.cx) * 0.4, dy: (n.cy - this.world.here.cy) * 0.4, t0: this.now, dur: 240 });
+        this.fx.push({ kind: 'emote', text: e.up ? '↑ higher' : '↓ lower', t0: this.now, dur: 900 });
+      } else if (e.type === 'unlearned') {
+        this.fx.push({ kind: 'shake', t0: this.now, dur: 260 });
+        this.fx.push({ kind: 'emote', text: '…', t0: this.now, dur: 700 });
+      } else if (e.type === 'reset') {
+        this.fx.push({ kind: 'ring', x: this.world.here.cx, y: this.world.here.cy, hue: HUES[this.world.here.degree], t0: this.now, dur: 520 });
+        this.fx.push({ kind: 'emote', text: e.midi > e.from ? '8va ↑' : '8va ↓', t0: this.now, dur: 700 });
+      } else if (e.type === 'learn') {
+        for (let i = 0; i < 16; i++) this.fx.push({ kind: 'spark', x: this.world.here.cx, y: this.world.here.cy, a: (i / 16) * Math.PI * 2, t0: this.now, dur: 900 });
       } else if (e.type === 'ring') {
         this.fx.push({ kind: 'ring', x: this.world.here.cx, y: this.world.here.cy, hue: HUES[this.world.here.degree], t0: this.now, dur: 520 });
       } else if (e.type === 'open') {
@@ -460,7 +473,7 @@ export class Overworld {
     ctx.fill();
     const idle = this.hops.length ? 0 : Math.round(Math.sin(ms / 380) * 0.5 + 0.5) * -this.S;
     this._tile(this.dungeon, PLAYER_TILE, this.pos.x, this.pos.y, { ox, oy: oy + idle - lift * T - T * 0.12, flip: this.face < 0, sx: 1 + squash, sy: 1 - squash });
-    const emote = this.fx.find((f) => f.kind === 'emote');
+    const emote = this.fx.findLast((f) => f.kind === 'emote');
     if (emote) this._pill(emote.text, this.pos.x, this.pos.y, { scale: 0.8, oy: -T * (0.95 + ((ms - emote.t0) / emote.dur) * 0.2), bg: '#1d2a24', fg: '#fff' });
 
     // Whoever is speaking.

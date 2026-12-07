@@ -1,14 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { levelByKey, parseProject } from '../js/ldtk.js';
+import { levelByPlace, parseProject, placeOf } from '../js/ldtk.js';
 import { buildMap, reach } from '../js/world.js';
 import { regionById, roadInto } from '../js/regions.js';
 import { CHALLENGES, CHORDS, MODEL, MOVES, RANGE, START, STARTING, check, describeNeed, fewest, frontier, heldBefore, isProposed, needKeys, rangeProblems } from '../js/progression.js';
 
 const project = parseProject(JSON.parse(readFileSync(new URL('../world/stepwise.ldtk', import.meta.url), 'utf8')));
 const NUMERAL = { 1: 'I', 4: 'IV', 5: 'V' };
-const levelOf = (c) => (c.village ? levelByKey(project, c.village) : null);
+// A challenge stands in its key's village, or in the area its `place` names.
+const levelOf = (c) => (c.village ? levelByPlace(project, c.place ?? c.village) : null);
 
 // The nodes (or the talker) a selector picks out in a village map.
 function find(map, level, sel) {
@@ -52,10 +53,11 @@ test('the model can be played through in the order listed', () => {
   assert.deepEqual(check(MODEL), []);
 });
 
-test('the player starts with steps and 3rds; the leap, chords and the rest are earned', () => {
-  assert.deepEqual(START, ['move:step', 'move:3rd']);
+test('the player starts with steps; the 3rd, the leap, chords and the rest are earned', () => {
+  assert.deepEqual(START, ['move:step']);
   const grants = CHALLENGES.flatMap((c) => c.grants);
-  for (const k of ['move:5th', 'move:7th', 'spell:I', 'spell:IV', 'spell:V', 'spell:ii', 'spell:vi', 'spell:sleep', 'spell:fog', 'spell:lightning']) assert.ok(grants.includes(k), k);
+  assert.equal(CHALLENGES.find((c) => c.grants.includes('move:3rd')).id, 'C:meadow-3rd');
+  for (const k of ['move:3rd', 'move:5th', 'move:7th', 'spell:I', 'spell:IV', 'spell:V', 'spell:ii', 'spell:vi', 'spell:sleep', 'spell:fog', 'spell:lightning']) assert.ok(grants.includes(k), k);
   assert.equal(CHALLENGES.find((c) => c.grants.includes('move:5th')).id, 'C:jetty');
 });
 
@@ -80,7 +82,7 @@ test('every door, gate and road in every village belongs to exactly one challeng
     const key = level.fields.key;
     const map = buildMap(level, regionById(key).scale, key);
     const owners = new Map();
-    for (const c of CHALLENGES.filter((c) => c.village === key && c.at)) {
+    for (const c of CHALLENGES.filter((c) => (c.place ?? c.village) === placeOf(level) && c.at)) {
       for (const p of places(map, level, c)) {
         assert.equal(p.length, 1, `${c.id}: ${JSON.stringify(c.at)} finds ${p.length} places`);
         if (p[0].talker) continue;
@@ -147,8 +149,8 @@ test('the frontier check catches something built after something that is not', (
 
 test('the chain drafted on #14 is agreed: nothing in it is still marked proposed', () => {
   // A new proposal is marked with status: 'proposed', and named here until it is agreed.
-  const open = [];
-  assert.deepEqual([STARTING, MODEL.range, ...MOVES, ...MODEL.spells, ...MODEL.tiles, ...CHALLENGES].filter(isProposed).map((x) => x.id ?? x.name), open);
+  const open = ['steps alone', 'C:meadow-3rd', 'C:meadow-road'];
+  assert.deepEqual([{ ...STARTING, id: 'steps alone' }, MODEL.range, ...MOVES, ...MODEL.spells, ...MODEL.tiles, ...CHALLENGES].filter(isProposed).map((x) => x.id ?? x.name), open);
   assert.ok(isProposed({ status: 'proposed' }) && isProposed({ proposed: 'the part not agreed' }) && !isProposed({}));
 });
 

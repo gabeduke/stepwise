@@ -63,4 +63,10 @@ export function parseProject(json) {
   return { tilesets, entityTiles, levels };
 }
 
-export const levelByKey = (project, key) => project.levels.find((l) => l.fields.key === key) ?? null;
+// A place is a key's village ('C') or an area beside it ('C:Meadow'): a
+// level whose `area` field is set. Saves and exits name places.
+export const placeOf = (level) => (level.fields.area ? `${level.fields.key}:${level.fields.area}` : level.fields.key);
+export const keyOfPlace = (place) => String(place).split(':')[0];
+export const levelByPlace = (project, place) => project.levels.find((l) => placeOf(l) === place) ?? null;
+// The village of a key: its level with no area.
+export const levelByKey = (project, key) => levelByPlace(project, key);

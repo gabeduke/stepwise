@@ -1,20 +1,44 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { levelByKey, parseProject } from '../js/ldtk.js';
+import { levelByKey, parseProject, placeOf } from '../js/ldtk.js';
 import { GAMES, World, buildMap, reach, validate } from '../js/world.js';
 import { REGIONS, activityById, regionById } from '../js/regions.js';
+import { RANGE } from '../js/progression.js';
 const KEYS = REGIONS.map((r) => r.id);
 
 // The tests read the file LDtk saves, so a hand edit that breaks the village
 // fails here.
 const raw = readFileSync(new URL('../world/stepwise.ldtk', import.meta.url), 'utf8');
 const project = parseProject(JSON.parse(raw));
-const mapFor = (key, level = project.levels[0]) => buildMap(level, regionById(key).scale, key);
+// Exits lead to a key's village or to an area by its place, 'C:Meadow'.
+const PLACES = [...KEYS, ...project.levels.map(placeOf)];
+const village = levelByKey(project, 'C');
+const mapFor = (key, level = village) => buildMap(level, regionById(key).scale, key);
 const C = () => mapFor('C');
 const at = (map, x, y) => map.byCell.get(`${x},${y}`);
 const pcOf = (name) => ({ C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 })[name];
-const play = (world, names) => names.split(' ').flatMap((n) => world.noteOn(60 + pcOf(n)));
+// Play notes by name as a player would: on the real key from where the hand
+// is, within the two octaves C3 to C5. A step may go in any octave, so it is
+// played in range; a jump that would run off the keys resets the octave first.
+const inRange = (m) => m >= RANGE.lo && m <= RANGE.hi;
+const into = (m) => (m < RANGE.lo ? m + 12 * Math.ceil((RANGE.lo - m) / 12) : m > RANGE.hi ? m - 12 * Math.ceil((m - RANGE.hi) / 12) : m);
+const played = [];
+function key(world, midi) {
+  played.push(midi);
+  return world.noteOn(midi);
+}
+function play(world, names) {
+  return names.split(' ').flatMap((n) => {
+    const pc = pcOf(n);
+    if (pc === world.here.pc) return key(world, world.hand ?? 60 + pc);
+    const o = world.options().find((x) => x.node.pc === pc);
+    if (!o || o.midi == null) return key(world, 60 + pc);
+    if (!o.real || inRange(o.midi)) return key(world, into(o.midi));
+    const reset = key(world, world.hand + (o.midi < RANGE.lo ? 12 : -12));
+    return [...reset, ...key(world, world.hand + o.semis)];
+  });
+}
 
 test('the world file keeps machine paths out', () => {
   assert.ok(!/\/Users\/|[A-Z]:\\\\/.test(raw));
@@ -26,17 +50,18 @@ test('every level names a key and passes the map checks', () => {
   for (const level of project.levels) {
     assert.ok(KEYS.includes(level.fields.key), `${level.id} has no key`);
     const map = buildMap(level, regionById(level.fields.key).scale);
-    assert.deepEqual(validate(map, { keys: KEYS }), []);
+    assert.deepEqual(validate(map, { keys: PLACES }), []);
     for (const n of map.nodes.values()) {
       if (n.kind === 'door') assert.ok(activityById(`${map.key}:${n.game}`), `no activity ${map.key}:${n.game}`);
     }
-    assert.deepEqual([...new Set([...map.nodes.values()].filter((n) => n.kind === 'door').map((n) => n.game))].sort(), [...GAMES].sort());
+    // A key's village holds all five of its games; an area beside it need not.
+    if (!level.fields.area) assert.deepEqual([...new Set([...map.nodes.values()].filter((n) => n.kind === 'door').map((n) => n.game))].sort(), [...GAMES].sort());
   }
 });
 
 test('a village drawn for one key plays in all twelve', () => {
   for (const r of REGIONS) {
-    for (const level of project.levels) assert.deepEqual(validate(buildMap(level, r.scale, r.id), { keys: KEYS }), []);
+    for (const level of project.levels) assert.deepEqual(validate(buildMap(level, r.scale, r.id), { keys: PLACES }), []);
   }
 });
 
@@ -119,7 +144,8 @@ test('mist hides a stone until it has been stood on', () => {
   assert.equal(w.options().find((o) => o.dir === 'e').known, true);
 });
 
-test('the whole village can be walked from a keyboard alone', () => {
+test('the whole village can be walked from a keyboard alone, within two octaves', () => {
+  played.length = 0;
   const map = C();
   const w = new World(map);
   const won = new Set();
@@ -127,6 +153,7 @@ test('the whole village can be walked from a keyboard alone', () => {
     for (const e of play(w, names)) {
       assert.notEqual(e.type, 'bump', `bumped walking ${names}`);
       assert.notEqual(e.type, 'blocked', `blocked walking ${names}`);
+      assert.notEqual(e.type, 'wrong-way', `went the wrong way walking ${names}`);
       if (e.type === 'enter') {
         won.add(e.game);
         w.setWins(won.size);
@@ -156,6 +183,7 @@ test('the whole village can be walked from a keyboard alone', () => {
   walk('F E D C B A G F E D C B A G F E D C B A G F');
   assert.equal(w.here.to, 'F');
   assert.equal(w.visited.size, map.nodes.size);
+  assert.deepEqual(played.filter((m) => !inRange(m)), [], 'every key played is between C3 and C5');
 });
 
 test('a saved visit is restored, and survives stones that no longer exist', () => {
@@ -214,7 +242,7 @@ test('a gate cannot be leapt to', () => {
 
 test('in C, every leap is a perfect 5th, in every key', () => {
   for (const r of REGIONS) {
-    const map = buildMap(project.levels[0], r.scale, r.id);
+    const map = buildMap(village, r.scale, r.id);
     for (const n of map.nodes.values()) {
       for (const x of n.next.filter((x) => x.leap)) {
         const o = map.nodes.get(x.id);
@@ -226,13 +254,13 @@ test('in C, every leap is a perfect 5th, in every key', () => {
 });
 
 test('the village needs leaps: without them the pond and the Scale Run door are out of reach', () => {
-  const level = project.levels[0];
+  const level = village;
   const off = buildMap(level, regionById('C').scale, 'C', { moves: ['step', '3rd'] });
   const all = reach(off, () => true);
   const lost = [...off.nodes.values()].filter((n) => !all.has(n.id));
   assert.ok(lost.some((n) => n.kind === 'door' && n.game === 'run'));
   assert.ok(lost.filter((n) => n.hidden).length >= 4, 'the mist is crossed by leaping');
-  assert.equal(validate(C(), { keys: KEYS }).length, 0);
+  assert.equal(validate(C(), { keys: PLACES }).length, 0);
 });
 
 test('leaps never get round a gate: the roads out stay shut until all five games are won', () => {
@@ -257,4 +285,113 @@ test('the jetty explains the leap, and the shortcut back to the road opens from 
   play(road, 'B A G F E D C B A');
   const s = road.options().find((o) => o.leap);
   assert.equal(s.known, false);
+});
+
+// ── real keys ──
+
+test('north is up the keyboard and south is down: a 3rd must go the way the map goes', () => {
+  const w = new World(C());
+  assert.deepEqual(w.noteOn(60).map((e) => e.type), ['ring']); // the hand lands on middle C
+  const [up] = w.noteOn(69); // the A above is a 6th up, not south
+  assert.deepEqual([up.type, up.want, up.up, up.dir], ['wrong-way', 57, false, 's']);
+  assert.equal(w.here.start, true, 'the wrong way moves nobody');
+  assert.equal(w.hand, 60, 'nor the hand');
+  assert.equal(w.noteOn(57)[0].type, 'step'); // the A below
+  assert.equal(w.here.name, 'A');
+  const [down] = w.noteOn(48); // north again, but to the C below
+  assert.deepEqual([down.type, down.want, down.up], ['wrong-way', 60, true]);
+  assert.equal(w.noteOn(60)[0].type, 'step');
+  assert.equal(w.here.start, true);
+});
+
+test('a step goes in any octave, and the hand follows it', () => {
+  const w = new World(C());
+  w.noteOn(60);
+  assert.equal(w.noteOn(74)[0].type, 'step'); // D, an octave and a step up
+  assert.equal(w.hand, 74);
+  assert.equal(w.noteOn(48)[0].type, 'step'); // C, back down two octaves
+  assert.equal(w.hand, 48);
+});
+
+test('out of keys: the note you stand on, in another octave, moves the hand and not you', () => {
+  const w = new World(C());
+  w.noteOn(48); // C3, the bottom of the keys
+  const south = w.options().find((o) => o.dir === 's');
+  assert.equal(south.midi, 45, 'the A below C3 is off the bottom');
+  const [reset] = w.noteOn(60);
+  assert.deepEqual(reset, { type: 'reset', midi: 60, from: 48 });
+  assert.equal(w.here.start, true);
+  assert.equal(w.options().find((o) => o.dir === 's').midi, 57);
+  assert.equal(w.noteOn(57)[0].type, 'step');
+});
+
+test('until a note is played the hand is free, and released again on coming back', () => {
+  const w = new World(C());
+  assert.equal(w.options().find((o) => o.dir === 's').midi, null);
+  assert.equal(w.noteOn(81)[0].type, 'step'); // A5, a 3rd "south" anywhere: the first note anchors the hand
+  assert.equal(w.hand, 81);
+  w.release();
+  assert.equal(w.hand, null);
+  assert.equal(w.noteOn(36)[0].type, 'step'); // C2, north again, from wherever
+});
+
+test('chord tones, bumps and blocked moves leave the hand where it is', () => {
+  const w = new World(C());
+  w.noteOn(62);
+  w.noteOn(61);
+  assert.equal(w.hand, 62);
+});
+
+test('a move not learned yet is not a way out: playing it says so and moves nobody', () => {
+  const moves = new Set(['step', '3rd']);
+  const map = buildMap(tiny([[4, 2], [5, 4]]), regionById('C').scale, 'C');
+  const w = new World(map, { moves });
+  assert.deepEqual(w.options().map((o) => o.dir), ['e']);
+  assert.deepEqual(w.noteOn(67).map((e) => [e.type, e.move]), [['unlearned', '5th']]);
+  assert.equal(w.here.start, true);
+  moves.add('5th');
+  assert.equal(w.noteOn(67)[0].leap, true);
+});
+
+test('a talker who teaches a move teaches it once, to whoever stands beside them', () => {
+  const level = tiny([[5, 4], [6, 4], [6, 2]]);
+  level.entities.push({ id: 'teacher', kind: 'Villager', cx: 7, cy: 5, fields: { text: 'Leap!', teaches: '5th' } });
+  const moves = new Set(['step', '3rd']);
+  const w = new World(buildMap(level, regionById('C').scale, 'C'), { moves });
+  assert.deepEqual(w.noteOn(62).map((e) => e.type), ['step']);
+  assert.deepEqual(w.noteOn(64).map((e) => e.type), ['step', 'learn']);
+  assert.ok(moves.has('5th'));
+  assert.equal(w.options().find((o) => o.leap).node.name, 'B');
+  assert.deepEqual(w.noteOn(62).map((e) => e.type), ['step']);
+});
+
+// ── the Meadow, before the village ──
+
+test('the Meadow is walked with steps alone until the villager teaches the 3rd, and ends on the road into C', () => {
+  played.length = 0;
+  const level = project.levels.find((l) => placeOf(l) === 'C:Meadow');
+  assert.ok(level, 'there is a Meadow');
+  const moves = new Set(['step']);
+  const w = new World(buildMap(level, regionById('C').scale, 'C'), { moves });
+  assert.match(w.talk().text, /Play D, the stone east of you/);
+  assert.deepEqual(w.options().map((o) => o.dir), ['e']);
+  const events = [];
+  const walk = (names) => events.push(...play(w, names));
+  walk('D E F G');
+  assert.ok(!moves.has('3rd'));
+  walk('A');
+  assert.equal(events.at(-1).type, 'learn');
+  assert.ok(moves.has('3rd'));
+  assert.match(w.talk().text, /South is a 3rd down/);
+  walk('F D B'); // down the hill by 3rds
+  walk('A G F E D C'); // west along it
+  walk('A F D B G E'); // the long stair down
+  walk('F G A B C'); // east along the foot of the hill
+  walk('E G A'); // up by 3rds, and out
+  assert.equal(w.here.kind, 'exit');
+  assert.equal(w.here.to, 'C');
+  for (const e of events) assert.ok(!['bump', 'blocked', 'wrong-way', 'unlearned'].includes(e.type), `${e.type} at ${JSON.stringify(e)}`);
+  assert.deepEqual(played.filter((m) => !inRange(m)), []);
+  assert.ok(events.some((e) => e.type === 'reset'), 'on two octaves, the long stair needs the octave reset');
+  assert.equal(w.visited.size, w.map.nodes.size);
 });

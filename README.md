@@ -50,11 +50,19 @@ So the four stones around you always carry four different notes, three stones in
 - **Mist** hides a stone's note until you have stood on it. The rule still holds.
 - **Signs and villagers** speak while you stand beside them.
 
+**Real keys.** You stand on the key you last played, and a move is the interval from it: north is up the keyboard, south is down. A step may be played in any octave (the hand follows it); a 3rd or a leap must go the way the map goes, and the right note in the wrong octave says which way to go instead. Out of keys? Play the note you stand on in another octave: that moves your hand, not you. Until a first note is played, any octave will do. On the computer's `A` row, `z` and `x` move it an octave down or up.
+
+**Moves are learned.** A new game has steps only. The Meadow above C teaches the 3rd, and the villager on C's jetty teaches the leap; until then a stone that far is not a way out.
+
+**The Meadow** is where a new game starts: a lane walked east by steps, a path down the hill by 3rds, a hillside walked back west, a long stair of 3rds down that runs off a two-octave keyboard (so it needs the octave reset), and two 3rds north to the road into the village.
+
 A wrong note costs nothing: you stay where you are. `Esc` or `l` opens the map; the Village button comes back.
 
 ### Editing the world
 
-The village is [`world/stepwise.ldtk`](world/stepwise.ldtk), an [LDtk](https://ldtk.io) project (made for 1.5.3). Open it in LDtk and edit it there: paint tiles on `Ground` and `Props`, and place `Stone`, `Door`, `Gate`, `Exit`, `Sign` and `Villager` on `Entities`. Each entity's fields are described in the editor. In texts, `{1}` to `{7}` become the notes of the key and `{key}` its name. A level's `key` field says which key it is; one level per key.
+The village is [`world/stepwise.ldtk`](world/stepwise.ldtk), an [LDtk](https://ldtk.io) project (made for 1.5.3). Open it in LDtk and edit it there: paint tiles on `Ground` and `Props`, and place `Stone`, `Door`, `Gate`, `Exit`, `Sign` and `Villager` on `Entities`. Each entity's fields are described in the editor. In texts, `{1}` to `{7}` become the notes of the key and `{key}` its name. A level's `key` field says which key it is. A key has one village (its level with `area` empty) and may have areas beside it (`area` set, e.g. `Meadow`): an `Exit`'s `to` names a key's village (`C`) or an area (`C:Meadow`). A `Villager` with `teaches` set (`3rd` or `5th`) teaches that move to whoever stands beside them.
+
+Script edits go through `tools/world/ldtk_edit.mjs`, which writes the file in LDtk's own layout (`tools/world/ldtk_json.mjs`), so a later save in the editor changes nothing. `node tools/world/build_meadow.mjs` writes the Meadow and refuses once it has been edited in LDtk.
 
 Water is painted on the `Water` layer (IntGrid). It is only for looks: any two stones two apart north–south with no stone between are a leap, water or not, so leave a stone in the middle where no leap is wanted.
 
