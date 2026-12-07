@@ -93,12 +93,14 @@ const stampOf = (level) =>
 // Put a level into the project. id: its identifier; key and area: its level
 // fields; d: from draft(); ground: from d.grass(); where(json): its place in
 // LDtk's world view, { worldX, worldY }; stampFile: where the builder notes
-// what it last wrote. Runs the project's own edits first, if any (prepare(p)).
-export function writeLevel({ id, key, area = null, d, ground, where, stampFile, prepare = () => {}, force = process.argv.includes('--force') }) {
+// what it last wrote. fields: its other level fields, by name. Runs the
+// project's own edits first, if any (prepare(p)).
+export function writeLevel({ id, key, area = null, fields = {}, d, ground, where, stampFile, prepare = () => {}, force = process.argv.includes('--force') }) {
   const { W, H, entities, props } = d;
   const p = open();
   const json = p.json;
   p.levelField('area', 'String', { canBeNull: true, editorAlwaysShow: true, doc: 'Empty for a key\'s village. Otherwise the name of an area beside it, such as Meadow: a place of its own, reached by an Exit whose `to` is KEY:Area.' });
+  p.levelField('notes', 'Bool', { defaultOverride: { id: 'V_Bool', params: [false] }, editorAlwaysShow: true, doc: 'Whether the stones you can step to show their notes here. On in the Meadow, where walking is taught; off everywhere else, so the way on is worked out (or heard) from the note you stand on. The player can turn names on or off for themselves.' });
   p.entityField('Villager', 'teaches', 'String', { canBeNull: true, doc: 'A move this villager teaches whoever stands beside them: 3rd or 5th. Empty for none.' });
   prepare(p);
 
@@ -165,8 +167,6 @@ export function writeLevel({ id, key, area = null, d, ground, where, stampFile, 
     };
   };
   const village = json.levels.find((l) => l.identifier === 'C_major');
-  const keyDef = json.defs.levelFields.find((f) => f.identifier === 'key');
-  const areaDef = json.defs.levelFields.find((f) => f.identifier === 'area');
   const level = {
     identifier: id,
     iid: iid('level', id),
@@ -186,7 +186,7 @@ export function writeLevel({ id, key, area = null, d, ground, where, stampFile, 
     __smartColor: village.__smartColor,
     __bgPos: null,
     externalRelPath: null,
-    fieldInstances: [fieldInstance(keyDef, key), fieldInstance(areaDef, area)],
+    fieldInstances: json.defs.levelFields.map((f) => fieldInstance(f, { key, area, ...fields }[f.identifier] ?? f.defaultOverride?.params?.[0] ?? null)),
     layerInstances: json.defs.layers.map(layerInstance),
     __neighbours: [],
   };

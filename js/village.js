@@ -10,7 +10,9 @@ const FILE = 'world/stepwise.ldtk';
 export class Village {
   // hooks: scaleOf(key), doorInfo(key, game), wins(key), saved(key),
   // save(key, snapshot), moved(events), enter(key, game), exit(to),
-  // moves() the moves learned so far, learn(moves) to keep them.
+  // moves() the moves learned so far, learn(moves) to keep them, names() the
+  // player's own choice about note names on the ways on (true, false, or null
+  // to leave it to the place).
   constructor(canvas, { synth, ...hooks }) {
     this.synth = synth;
     this.hooks = hooks;
@@ -70,6 +72,8 @@ export class Village {
     this.busy = false;
     if (fresh) this.view.setWorld(world, level);
     this.view.doorInfo = (n) => this.hooks.doorInfo(key, n.game);
+    this.level = level;
+    this.refreshNames();
     // Back from a game, a road or the map, the hand is somewhere else: the
     // next note anchors it again, in any octave.
     world.release();
@@ -98,6 +102,34 @@ export class Village {
 
   close() {
     this.view.stop();
+  }
+
+  // Do the ways on show their notes? The player's choice if they made one,
+  // otherwise the place's: its `notes` field, on only where walking is taught.
+  namesShown() {
+    const mine = this.hooks.names?.();
+    return mine ?? !!this.level?.fields.notes;
+  }
+
+  refreshNames() {
+    this.view.names = this.namesShown();
+  }
+
+  // The note you stand on, to hear it: on the hand, or near middle C until a
+  // note has been played.
+  hereMidi() {
+    const w = this.world;
+    if (!w) return null;
+    return w.hand ?? 60 + ((w.here.pc + 12) % 12);
+  }
+
+  // Play the note you stand on. It moves nothing.
+  listen() {
+    const m = this.hereMidi();
+    if (m == null || this.busy) return null;
+    this.synth.note(m, { dur: 1.1 });
+    this.view.play([{ type: 'ring', midi: m }]);
+    return m;
   }
 
   noteOn(midi) {
@@ -143,11 +175,16 @@ export class Village {
 
   // The notes that lead somewhere from here, for the piano to light: the
   // real keys once the hand is known, every octave until then.
+  // `names` says whether the ways on may be lit; when not, the caller lights
+  // only the note you stand on (`here`, and `hand` once it is known). `midis`
+  // always lists the ways on, for the A row to follow the hand.
   hints() {
-    if (!this.world) return { pcs: [], midis: [] };
+    if (!this.world) return { pcs: [], midis: [], names: true };
     const ways = this.world.options().filter((o) => !o.shut && o.known);
-    if (this.world.hand == null) return { pcs: ways.map((o) => o.node.pc), midis: [] };
-    return { pcs: [], midis: ways.map((o) => o.midi), hand: this.world.hand, here: this.world.here.pc };
+    const names = this.namesShown();
+    const here = this.world.here.pc;
+    if (this.world.hand == null) return { pcs: ways.map((o) => o.node.pc), midis: [], here, names };
+    return { pcs: [], midis: ways.map((o) => o.midi), hand: this.world.hand, here, names };
   }
 
   state() {
@@ -159,6 +196,7 @@ export class Village {
       at: { x: w.here.cx, y: w.here.cy, note: w.here.name, kind: w.here.kind },
       hand: w.hand,
       moves: [...this.moves],
+      names: this.namesShown(),
       options: w.options().map((o) => ({ dir: o.dir, note: o.known ? o.node.name : '?', kind: o.node.kind, shut: o.shut, midi: o.midi, move: o.move })),
       says: w.talk()?.text ?? null,
       wins: w.wins,

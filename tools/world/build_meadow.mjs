@@ -50,6 +50,7 @@ writeLevel({
   id: 'C_Meadow',
   key: 'C',
   area: 'Meadow',
+  fields: { notes: true }, // walking is taught here, so the ways on show their notes
   d,
   ground,
   // West of the village in LDtk's world view, as the walk comes in from the west.

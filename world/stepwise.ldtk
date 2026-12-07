@@ -11,7 +11,7 @@
 	"iid": "98f54143-ab4e-86b2-8c3a-fee0f50f2f51",
 	"jsonVersion": "1.5.3",
 	"appBuildId": 473703,
-	"nextUid": 203,
+	"nextUid": 204,
 	"identifierStyle": "Capitalize",
 	"toc": [],
 	"worldLayout": "Free",
@@ -983,6 +983,46 @@
 			"allowedRefsEntityUid": null,
 			"allowedRefTags": [],
 			"tilesetUid": null
+		},
+		{
+			"identifier": "notes",
+			"doc": "Whether the stones you can step to show their notes here. On in the Meadow, where walking is taught; off everywhere else, so the way on is worked out (or heard) from the note you stand on. The player can turn names on or off for themselves.",
+			"__type": "Bool",
+			"uid": 203,
+			"type": "F_Bool",
+			"isArray": false,
+			"canBeNull": false,
+			"arrayMinLength": null,
+			"arrayMaxLength": null,
+			"editorDisplayMode": "NameAndValue",
+			"editorDisplayScale": 1,
+			"editorDisplayPos": "Above",
+			"editorLinkStyle": "StraightArrow",
+			"editorDisplayColor": null,
+			"editorAlwaysShow": true,
+			"editorShowInWorld": true,
+			"editorCutLongValues": true,
+			"editorTextSuffix": null,
+			"editorTextPrefix": null,
+			"useForSmartColor": false,
+			"exportToToc": false,
+			"searchable": false,
+			"min": null,
+			"max": null,
+			"regex": null,
+			"acceptFileTypes": null,
+			"defaultOverride": {
+				"id": "V_Bool",
+				"params": [ false ]
+			},
+			"textLanguageMode": null,
+			"symmetricalRef": false,
+			"autoChainRef": false,
+			"allowOutOfLevelRef": true,
+			"allowedRefs": "OnlySame",
+			"allowedRefsEntityUid": null,
+			"allowedRefTags": [],
+			"tilesetUid": null
 		}
 	] },
 	"levels": [
@@ -1010,7 +1050,11 @@
 					"id": "V_String",
 					"params": ["C"]
 				}] },
-				{ "__identifier": "area", "__type": "String", "__value": null, "__tile": null, "defUid": 200, "realEditorValues": [] }
+				{ "__identifier": "area", "__type": "String", "__value": null, "__tile": null, "defUid": 200, "realEditorValues": [] },
+				{ "__identifier": "notes", "__type": "Bool", "__value": false, "__tile": null, "defUid": 203, "realEditorValues": [{
+					"id": "V_Bool",
+					"params": [ false ]
+				}] }
 			],
 			"layerInstances": [
 				{
@@ -4319,6 +4363,10 @@
 				{ "__identifier": "area", "__type": "String", "__value": "Meadow", "__tile": null, "defUid": 200, "realEditorValues": [{
 					"id": "V_String",
 					"params": ["Meadow"]
+				}] },
+				{ "__identifier": "notes", "__type": "Bool", "__value": true, "__tile": null, "defUid": 203, "realEditorValues": [{
+					"id": "V_Bool",
+					"params": [ true ]
 				}] }
 			],
 			"layerInstances": [

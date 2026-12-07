@@ -97,6 +97,15 @@ export function open(file = FILE) {
       }
       return f;
     },
+    // Set a level field on one level.
+    setLevelField(levelId, identifier, value) {
+      const level = levelOf(levelId);
+      const def = json.defs.levelFields.find((x) => x.identifier === identifier);
+      if (!def) throw new Error(`No level field ${identifier}`);
+      const fi = level.fieldInstances.find((x) => x.defUid === def.uid);
+      if (fi) Object.assign(fi, fieldInstance(def, value));
+      else level.fieldInstances.push(fieldInstance(def, value));
+    },
     // Set a field on the entities a test picks out. Returns how many changed.
     setField(levelId, pick, identifier, value) {
       let n = 0;

@@ -425,3 +425,9 @@ test('without the leap, the jetty is as far as the pond goes', () => {
   assert.ok(![...map.nodes.values()].some((n) => n.kind === 'door' && n.game === 'run' && seen.has(n.id)));
   assert.equal(w.moves.has('5th'), false);
 });
+
+test('only the Meadow names the notes of the ways on; a level without the field names none', () => {
+  const named = project.levels.filter((l) => l.fields.notes === true).map(placeOf);
+  assert.deepEqual(named, ['C:Meadow']);
+  for (const l of project.levels) assert.equal(!!l.fields.notes, placeOf(l) === 'C:Meadow');
+});

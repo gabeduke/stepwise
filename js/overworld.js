@@ -40,6 +40,10 @@ export class Overworld {
     this.fx = [];
     this.fading = new Map(); // gate id -> when it began to open
     this.doorInfo = () => null;
+    // Whether the ways on show their notes. Off, each way on is a plain marker
+    // and only the note you stand on is named: the rest is worked out, or
+    // heard, from it. Set by whoever knows the place and the player's choice.
+    this.names = true;
     // Screen space taken by panels over the canvas, in CSS pixels: speech
     // bubbles keep clear of it. Set by whoever lays out the page.
     this.cover = () => ({ left: 0 });
@@ -442,7 +446,8 @@ export class Overworld {
       for (const o of world.options()) {
         if (o.shut) continue;
         const bob = Math.round(Math.sin(ms / 300 + o.node.cx + o.node.cy) * this.S * 0.6);
-        if (o.known) this._pill(o.node.name, o.node.cx, o.node.cy, { oy: bob, border: `hsl(${HUES[o.node.degree]} 80% 55%)` });
+        if (!this.names) this._marker(o.node, bob);
+        else if (o.known) this._pill(o.node.name, o.node.cx, o.node.cy, { oy: bob, border: `hsl(${HUES[o.node.degree]} 80% 55%)` });
         else this._pill('?', o.node.cx, o.node.cy, { oy: bob, bg: '#dfe6ea', fg: '#5b6b72' });
       }
     }
@@ -484,6 +489,11 @@ export class Overworld {
     ctx.fill();
     const idle = this.hops.length ? 0 : Math.round(Math.sin(ms / 380) * 0.5 + 0.5) * -this.S;
     this._tile(this.dungeon, PLAYER_TILE, this.pos.x, this.pos.y, { ox, oy: oy + idle - lift * T - T * 0.12, flip: this.face < 0, sx: 1 + squash, sy: 1 - squash });
+    // With the names off, the one note named is the one you stand on, at your feet.
+    if (!this.names && !this.hops.length) {
+      const here = world.here;
+      this._pill(here.name, this.pos.x, this.pos.y, { scale: 0.62, oy: T * 0.62, bg: '#1d2a24', fg: '#fff', border: `hsl(${HUES[here.degree]} 80% 55%)` });
+    }
     const emote = this.fx.findLast((f) => f.kind === 'emote');
     // Up and to the right, on a diagonal, where no way on is ever named.
     if (emote) this._pill(emote.text, this.pos.x + 0.95, this.pos.y, { scale: 0.75, oy: -T * (0.9 + ((ms - emote.t0) / emote.dur) * 0.15), bg: '#1d2a24', fg: '#fff' });
@@ -614,6 +624,22 @@ export class Overworld {
       ctx.fillStyle = `rgba(255,253,246,${(0.9 * fade).toFixed(3)})`;
       ctx.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s, s);
     }
+  }
+
+  // A way on without its note: a small ring on the stone, the same for every
+  // stone, so it says where you can go and nothing of what to play.
+  _marker(n, bob) {
+    const ctx = this.ctx;
+    const T = TILE * this.S;
+    const [x, y] = this._at(n.cx, n.cy);
+    const r = T * 0.17;
+    ctx.beginPath();
+    ctx.arc(x + T / 2, y + T / 2 + bob, r, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(29,42,36,0.55)';
+    ctx.fill();
+    ctx.lineWidth = Math.max(2, this.S * 0.7);
+    ctx.strokeStyle = '#fffdf6';
+    ctx.stroke();
   }
 
   _mist(n, ms) {

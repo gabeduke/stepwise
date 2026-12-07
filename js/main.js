@@ -121,6 +121,33 @@ function toggleLabels() {
   labelPiano();
 }
 
+// In the village the ways on show their notes only where the place says so
+// (the Meadow, where walking is taught): elsewhere you stand on a named note
+// and work out, or hear, the rest. `v` or the Notes button makes it the
+// player's own choice, kept everywhere after that.
+const NAMES = 'stepwise.names';
+let namesChoice = null; // true, false, or null to leave it to the place
+try {
+  const v = localStorage.getItem(NAMES);
+  if (v === 'on' || v === 'off') namesChoice = v === 'on';
+} catch {}
+
+function namesButton() {
+  const shown = village.namesShown();
+  $('btn-names').textContent = shown ? 'Notes: shown' : 'Notes: hidden';
+  $('btn-names').setAttribute('aria-pressed', String(shown));
+}
+
+function toggleNames() {
+  namesChoice = !village.namesShown();
+  try {
+    localStorage.setItem(NAMES, namesChoice ? 'on' : 'off');
+  } catch {}
+  village.refreshNames();
+  worldMoved();
+  say(namesChoice ? 'The stones you can step to show their notes.' : 'Only the note you stand on is named. Work out the rest from it, or press <kbd>r</kbd> to hear it.');
+}
+
 // ── progress ──
 // A new game knows steps alone. A save without `moves` is from before moves
 // were locked (see the village's moves hook).
@@ -478,6 +505,7 @@ function showHelp() {
   $('help-panel').innerHTML = `<h2>How to play</h2>
     <p><b>In the village</b> every stone is a note. Play the note of a stone beside you to step onto it: east is a step up the scale, west a step down, north a third up, south a third down. Two stones north or south with water between is a leap: a 5th up or down. Hold a chord to open a chord gate. Doors lead to the games.</p>
     <p>You stand on the key you last played, and every move goes the way the map goes: <b>east and north are up the keyboard, west and south are down</b>. (Before you learn the 3rd, a step may go in any octave.) Out of keys? Play the note you stand on in another octave: your hand moves there and you stay put.</p>
+    <p>Past the Meadow the stones you can step to are not named: only the note you stand on is. Work out the next one from it, by the rule above. <kbd>r</kbd> plays the note you stand on, and <kbd>v</kbd> (the Notes button) names the ways on again, or hides them, wherever you are.</p>
     <p><b>In a key's games</b> you play notes: on a MIDI keyboard, on the piano on screen, or on the <kbd>A</kbd> row (<kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> are the white keys from middle C, <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> the black; <kbd>z</kbd> and <kbd>x</kbd> move the row an octave down or up). <kbd>r</kbd> hears the clue again, <kbd>n</kbd> switches the piano's labels between note names and laptop keys, <kbd>Esc</kbd> opens the map.</p>
     <p>A MIDI keyboard also drives the map and the cards: play the note shown beside a choice, or any note to press the main button.</p>
     <p><b>On a spire</b> each stone is one semitone and you move by interval, named the way musicians name it. Playing a note leaps to it.</p>
@@ -585,6 +613,7 @@ const village = new Village($('world'), {
     progress.moves = moves;
     saveProgress();
   },
+  names: () => namesChoice,
   save: (key, snapshot) => {
     (progress.world ??= {})[key] = snapshot; // key: the place
     progress.village = key;
@@ -631,8 +660,8 @@ function gatesOpened(events) {
 
 // Walking off one place's road into the next.
 function arrive(to) {
-  showWorld(to);
-  say(to.includes(':') ? `${placeTitle(to)}, outside ${region.name}.` : `Down into the village of ${region.name}.`, 'good');
+  const notice = showWorld(to);
+  say(`${to.includes(':') ? `${placeTitle(to)}, outside ${region.name}.` : `Down into the village of ${region.name}.`}${notice ? ` ${notice}` : ''}`, 'good');
 }
 
 // Walk a place: a key's village or an area beside it. Falls back to the map
@@ -658,11 +687,21 @@ function showWorld(to = place ?? homePlace()) {
   document.documentElement.style.setProperty('--accent', regionAccent(region));
   $('lvl-id').textContent = region.name;
   $('lvl-title').textContent = placeTitle(to);
-  worldTips();
   saveWhere({ mode: 'world', key: to });
   const opened = village.open(to);
+  worldTips();
   worldMoved();
   if (opened.length) say(gatesOpened(opened), 'good');
+  // The first place whose ways on are not named says so, once. Returned too,
+  // so a greeting said after this one can carry it.
+  else if (!village.namesShown() && !progress.namesSaid) {
+    progress.namesSaid = true;
+    saveProgress();
+    const text = 'From here on, only the note you stand on is named. Work out the rest from it, or press <kbd>r</kbd> to hear it. <kbd>v</kbd> names them all again.';
+    say(text);
+    return text;
+  }
+  return '';
 }
 
 // The Remember panel lists only the moves learned so far.
@@ -672,6 +711,7 @@ function worldTips() {
   if (moves.has('3rd')) tips.push('North: a third up the keyboard. South: a third down. Every move keeps to the keyboard.');
   if (progress.resetSeen) tips.push('Out of keys? Play the note you stand on in another octave.');
   if (moves.has('5th')) tips.push('Two north, over water: a 5th up. Two south: a 5th down.');
+  if (!village.namesShown()) tips.push('Only the note you stand on is named. <kbd>r</kbd> plays it; <kbd>v</kbd> names the rest.');
   if (Object.keys(progress.stars).some((id) => id.endsWith(':chord'))) tips.push('Hold a chord to open a chord gate.');
   $('tips').innerHTML = tips.map((t) => `<li>${t}</li>`).join('');
 }
@@ -697,7 +737,13 @@ function worldMoved(events = []) {
   // another octave, to move the hand there.
   followHand(h.midis);
   const off = h.midis.filter((m) => m < piano.low || m > piano.high);
-  piano.hint(off.length ? { midis: [...h.midis, ...[-24, -12, 12, 24].map((o) => h.hand + o)] } : h);
+  const otherOctaves = off.length ? [-24, -12, 12, 24].map((o) => h.hand + o) : [];
+  if (h.names) piano.hint(off.length ? { midis: [...h.midis, ...otherOctaves] } : h);
+  // With the names off, the piano lights only the note you stand on: every
+  // octave of it until the hand is known, then the key under the hand (and,
+  // when a way on is off the keys, the same note in the other octaves).
+  else piano.hint(h.hand == null ? { pcs: [h.here] } : { midis: [h.hand, ...otherOctaves] });
+  namesButton();
   const s = village.state();
   $('lvl-concept').textContent = `Standing on ${s.at.note}${s.hand != null ? ` (${keyName(s.hand)})` : ''} · ${s.wins} of 5 games won`;
   for (const e of events) {
@@ -1237,6 +1283,11 @@ window.addEventListener('keydown', (e) => {
   if (region && (key === 'z' || key === 'x')) return shiftRow(key === 'z' ? -12 : 12);
   if (mode === 'world') {
     if (key === '?') return showHelp();
+    if (key === 'r') return village.listen();
+    if (key === 'v') {
+      toggleNames();
+      return worldTips();
+    }
     if (key === 'Escape' || key === 'l') return showMap();
     if (KEY_ROW[e.code] !== undefined) {
       e.preventDefault();
@@ -1307,7 +1358,11 @@ $('palette').addEventListener('click', (e) => {
   apply(game.move(Number(b.dataset.semis) * dir));
 });
 
-$('btn-listen').onclick = () => playing && (mode === 'drill' ? present(drill.promptEvent()) : apply(game.listen()));
+$('btn-listen').onclick = () => playing && (mode === 'world' ? village.listen() : mode === 'drill' ? present(drill.promptEvent()) : apply(game.listen()));
+$('btn-names').onclick = () => {
+  toggleNames();
+  worldTips();
+};
 $('btn-restart').onclick = restart;
 $('btn-levels').onclick = () => showMap();
 $('btn-world').onclick = () => village.ready.then(() => showWorld());
