@@ -144,8 +144,9 @@ test('mist hides a stone until it has been stood on', () => {
   assert.equal(w.options().find((o) => o.dir === 'e').known, true);
 });
 
-test('the whole village can be walked from a keyboard alone, within two octaves', () => {
+test('the whole village can be walked from a keyboard alone, within two octaves', (t) => {
   played.length = 0;
+  let resets = 0;
   const map = C();
   const w = new World(map);
   const won = new Set();
@@ -154,6 +155,7 @@ test('the whole village can be walked from a keyboard alone, within two octaves'
       assert.notEqual(e.type, 'bump', `bumped walking ${names}`);
       assert.notEqual(e.type, 'blocked', `blocked walking ${names}`);
       assert.notEqual(e.type, 'wrong-way', `went the wrong way walking ${names}`);
+      if (e.type === 'reset') resets++;
       if (e.type === 'enter') {
         won.add(e.game);
         w.setWins(won.size);
@@ -184,6 +186,7 @@ test('the whole village can be walked from a keyboard alone, within two octaves'
   assert.equal(w.here.to, 'F');
   assert.equal(w.visited.size, map.nodes.size);
   assert.deepEqual(played.filter((m) => !inRange(m)), [], 'every key played is between C3 and C5');
+  t.diagnostic(`octave resets on two octaves: ${resets}`);
 });
 
 test('a saved visit is restored, and survives stones that no longer exist', () => {

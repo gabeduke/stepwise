@@ -50,7 +50,7 @@ So the four stones around you always carry four different notes, three stones in
 - **Mist** hides a stone's note until you have stood on it. The rule still holds.
 - **Signs and villagers** speak while you stand beside them.
 
-**Real keys.** You stand on the key you last played, and a move is the interval from it: north is up the keyboard, south is down. A step may be played in any octave (the hand follows it); a 3rd or a leap must go the way the map goes, and the right note in the wrong octave says which way to go instead. Out of keys? Play the note you stand on in another octave: that moves your hand, not you. Until a first note is played, any octave will do. On the computer's `A` row, `z` and `x` move it an octave down or up.
+**Real keys.** You stand on the key you last played, and a move is the interval from it: north is up the keyboard, south is down. Until the Meadow teaches the 3rd, a step may be played in any octave (the hand follows it); after that every move goes the way the map goes (east and north up, west and south down), and the right note in the wrong octave says which way to go instead. Out of keys? Play the note you stand on in another octave: that moves your hand, not you. Until a first note is played, any octave will do. On the computer's `A` row, `z` and `x` move it an octave down or up.
 
 **Moves are learned.** A new game has steps only. The Meadow above C teaches the 3rd, and the villager on C's jetty teaches the leap; until then a stone that far is not a way out.
 
