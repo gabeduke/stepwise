@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { levelByKey, parseProject } from '../js/ldtk.js';
 import { buildMap, reach } from '../js/world.js';
 import { regionById, roadInto } from '../js/regions.js';
-import { CHALLENGES, MODEL, MOVES, RANGE, START, STARTING, check, describeNeed, fewest, frontier, heldBefore, isProposed, needKeys, rangeProblems } from '../js/progression.js';
+import { CHALLENGES, CHORDS, MODEL, MOVES, RANGE, START, STARTING, check, describeNeed, fewest, frontier, heldBefore, isProposed, needKeys, rangeProblems } from '../js/progression.js';
 
 const project = parseProject(JSON.parse(readFileSync(new URL('../world/stepwise.ldtk', import.meta.url), 'utf8')));
 const NUMERAL = { 1: 'I', 4: 'IV', 5: 'V' };
@@ -55,7 +55,7 @@ test('the model can be played through in the order listed', () => {
 test('the player starts with steps and 3rds; the leap, chords and the rest are earned', () => {
   assert.deepEqual(START, ['move:step', 'move:3rd']);
   const grants = CHALLENGES.flatMap((c) => c.grants);
-  for (const k of ['move:5th', 'move:7th', 'spell:I', 'spell:IV', 'spell:V', 'spell:ii', 'spell:vi', 'spell:sleep', 'spell:lightning']) assert.ok(grants.includes(k), k);
+  for (const k of ['move:5th', 'move:7th', 'spell:I', 'spell:IV', 'spell:V', 'spell:ii', 'spell:vi', 'spell:sleep', 'spell:fog', 'spell:lightning']) assert.ok(grants.includes(k), k);
   assert.equal(CHALLENGES.find((c) => c.grants.includes('move:5th')).id, 'C:jetty');
 });
 
@@ -159,6 +159,22 @@ test('the map opens each key by the model\'s one road in, from the side nearer C
   }
   assert.equal(roadInto(regionById('C')), null);
   assert.equal(CHALLENGES.filter((c) => c.kind === 'road').length, 11);
+});
+
+test('the moody spells: Sleep is I to vi, Fog vi to ii, and Fog is learned in E and opens its road out', () => {
+  const spell = (id) => MODEL.spells.find((s) => s.id === id);
+  assert.deepEqual(spell('spell:sleep').chords, ['I', 'vi']);
+  assert.deepEqual(spell('spell:fog').chords, ['vi', 'ii']);
+  assert.equal(CHALLENGES.find((c) => c.grants.includes('spell:fog')).id, 'E:fog');
+  const road = CHALLENGES.find((c) => c.id === 'E:road-B');
+  assert.ok(road.needs.includes('spell:fog') && road.tile === 'lookout');
+});
+
+test('spells use only chords of the key: no black key the player has not met there', () => {
+  // ii and vi are minor, but built from the key's own scale: D-F-A and A-C-E in C.
+  for (const s of MODEL.spells) for (const ch of s.chords) assert.ok(CHORDS[ch], `${s.id}: ${ch}`);
+  const c = regionById('C').scale.map((n) => n.name);
+  for (const ch of ['ii', 'vi']) assert.ok(CHORDS[ch].every((d) => !c[d].includes('♯') && !c[d].includes('♭')), ch);
 });
 
 test('needs name only keys the model knows of', () => {

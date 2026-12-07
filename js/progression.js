@@ -50,6 +50,7 @@ export const SPELLS = [
   { id: 'spell:ii', chords: ['ii'], name: 'the ii chord' },
   { id: 'spell:vi', chords: ['vi'], name: 'the vi chord' },
   { id: 'spell:sleep', chords: ['I', 'vi'], name: 'Sleep', mood: 'moody', note: 'I falling to vi: home turns dim.' },
+  { id: 'spell:fog', chords: ['vi', 'ii'], name: 'Fog', mood: 'moody', note: 'vi sinking to ii: one minor chord into another, and the gloom deepens.' },
   { id: 'spell:lightning', chords: ['V', 'I'], name: 'Lightning', mood: 'tense, resolving', note: 'V resolving to I: the tension breaks.' },
 ];
 
@@ -60,6 +61,7 @@ export const TILES = [
   { id: 'water', answers: ['move:5th'], name: 'water, crossed by leaping' },
   { id: 'sleeper', answers: ['spell:sleep'], name: 'a watchman who turns you back until he sleeps' },
   { id: 'thicket', answers: ['spell:lightning'], name: 'a thicket that lightning burns away' },
+  { id: 'lookout', answers: ['spell:fog'], name: 'a lookout whose guard turns you back until fog hides you' },
   { id: 'ledge', answers: ['move:7th'], name: 'a ledge only a 7th reaches' },
 ];
 
@@ -143,12 +145,14 @@ const NEW = {
   ],
   D: [{ id: 'D:lightning', kind: 'lesson', title: 'The storm', village: 'D', needs: [way('D'), 'spell:V', 'spell:I'], grants: ['spell:lightning'] }],
   A: [{ id: 'A:ledge', kind: 'lesson', title: 'The ledge', village: 'A', needs: [way('A')], grants: ['move:7th'] }],
+  E: [{ id: 'E:fog', kind: 'lesson', title: 'The fog', village: 'E', needs: [way('E'), 'spell:vi', 'spell:ii'], grants: ['spell:fog'] }],
 };
 // The lock on each road out, if it has more than five stars.
 const LOCK = {
   G: { extra: ['spell:sleep'], tile: 'sleeper' },
   D: { extra: ['spell:lightning'], tile: 'thicket' },
   A: { extra: ['move:7th'], tile: 'ledge' },
+  E: { extra: ['spell:fog'], tile: 'lookout' },
 };
 
 function side(keys) {
