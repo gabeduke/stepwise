@@ -609,13 +609,21 @@ function showWorld(to = place ?? homePlace()) {
   document.documentElement.style.setProperty('--accent', regionAccent(region));
   $('lvl-id').textContent = region.name;
   $('lvl-title').textContent = placeTitle(to);
-  $('tips').innerHTML = ['Play a stone\'s note to step onto it.', 'East: one step up the scale. West: one step down.', 'North: a third up the keyboard. South: a third down.', 'Two north, over water: a 5th up. Two south: a 5th down.', 'Out of keys? Play the note you stand on in another octave.', 'Hold a chord to open a chord gate.']
-    .map((t) => `<li>${t}</li>`)
-    .join('');
+  worldTips();
   saveWhere({ mode: 'world', key: to });
   const opened = village.open(to);
   worldMoved();
   if (opened.length) say(opened.length > 1 ? 'Gates have opened.' : 'A gate has opened.', 'good');
+}
+
+// The Remember panel lists only the moves learned so far.
+function worldTips() {
+  const moves = village.moves;
+  const tips = ['Play a stone\'s note to step onto it.', 'East: one step up the scale. West: one step down.'];
+  if (moves.has('3rd')) tips.push('North: a third up the keyboard. South: a third down.', 'Out of keys? Play the note you stand on in another octave.');
+  if (moves.has('5th')) tips.push('Two north, over water: a 5th up. Two south: a 5th down.');
+  if (Object.keys(progress.stars).some((id) => id.endsWith(':chord'))) tips.push('Hold a chord to open a chord gate.');
+  $('tips').innerHTML = tips.map((t) => `<li>${t}</li>`).join('');
 }
 
 // After every note: fresh hints on the piano, where you stand in the corner,
@@ -650,6 +658,7 @@ function worldMoved(events = []) {
       say(e.move === '5th' ? 'That stone is a leap away, and you have not learned to leap yet.' : 'You have not learned that move yet.', 'bad');
     } else if (e.type === 'learn') {
       say(MOVE_LEARNED[e.move] ?? 'You learned a new move.', 'good');
+      worldTips();
     } else if (e.type === 'step') {
       say('');
     }
