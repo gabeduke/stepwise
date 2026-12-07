@@ -61,6 +61,16 @@ function rowNote(midi) {
   fromRow = true;
   noteOn(midi);
 }
+// The key an A row note means in the village, when it is the right note an
+// octave off and the row can move there; otherwise null.
+function rowMeant(midi) {
+  const w = village.world;
+  if (!w || w.hand == null) return null;
+  const o = w.options().find((x) => !x.shut && x.real && mod12(x.node.pc) === mod12(midi) && x.midi !== midi);
+  if (!o || Math.abs(o.midi - midi) !== 12) return null;
+  const shift = rowShift + o.midi - midi;
+  return shift >= -12 && shift <= 12 ? o.midi : null;
+}
 // In the village, the A row follows the hand: when every way on lies in the
 // octave above or below the row, the row moves there. Letters keep their notes.
 function followHand(midis) {
@@ -1075,7 +1085,20 @@ function noteOn(midi) {
   }
   if (!playing) return;
   if (mode === 'world') {
-    village.noteOn(midi);
+    // The A row's letters cannot say which octave. A row note that is the
+    // right note an octave off moves the row there and is played as meant.
+    const meant = fromRow ? rowMeant(midi) : null;
+    if (meant != null) {
+      held.delete(midi);
+      piano.setDown(midi, false);
+      held.add(meant);
+      piano.setDown(meant, true);
+      rowShift += meant - midi;
+      markRow();
+      if (labelKind === 'laptop') labelPiano();
+      village.noteOn(meant);
+      say(`The <kbd>A</kbd> row moves ${meant < midi ? 'down' : 'up'} an octave: ${meant < midi ? 'down' : 'up'} the keyboard is the way the map goes.`);
+    } else village.noteOn(midi);
     village.held(allHeld());
     return;
   }
