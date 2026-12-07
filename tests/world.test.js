@@ -202,7 +202,7 @@ test('signs speak in the key of the village', () => {
   // South of the start a sign names notes: in F major they are F and D.
   f.noteOn(60 + 2);
   assert.equal(f.here.name, 'D');
-  assert.match(f.talk().text, /South of F lies D/);
+  assert.match(f.talk().text, /South of F lies the D below/);
   assert.ok(mapFor('G').talkers.some((t) => /G major/.test(t.text)));
 });
 
@@ -278,7 +278,7 @@ test('the jetty explains the leap, and the shortcut back to the road opens from 
   const w = new World(C());
   play(w, 'B A G F D');
   assert.equal(w.here.cy, 14);
-  assert.match(w.talk().text, /From D, play G/);
+  assert.match(w.talk().text, /From D, play the G below/);
   assert.deepEqual(w.options().map((o) => [o.leap, o.node.name]), [[false, 'F'], [true, 'G']]);
   // From the road, the shortcut's far end is hidden in mist: no note is shown.
   const road = new World(C());

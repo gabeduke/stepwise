@@ -2171,10 +2171,10 @@
 							"height": 16,
 							"defUid": 15,
 							"px": [336,224],
-							"fieldInstances": [{ "__identifier": "text", "__type": "String", "__value": "North and south move by thirds: one note of the scale is skipped. South of {1} lies {6}.", "__tile": null, "defUid": 27, "realEditorValues": [{
+							"fieldInstances": [{ "__identifier": "text", "__type": "String", "__value": "North and south move by thirds, up and down the keyboard: one note of the scale is skipped. South of {1} lies the {6} below.", "__tile": null, "defUid": 27, "realEditorValues": [{
 								"id": "V_String",
 								"params": [
-									"North and south move by thirds: one note of the scale is skipped. South of {1} lies {6}."
+									"North and south move by thirds, up and down the keyboard: one note of the scale is skipped. South of {1} lies the {6} below."
 								]
 							}] }],
 							"__worldX": 336,
@@ -2720,10 +2720,10 @@
 							"defUid": 16,
 							"px": [272,240],
 							"fieldInstances": [
-								{ "__identifier": "text", "__type": "String", "__value": "You cannot walk on water, but you can leap it. Two stones south is two thirds down: a 5th. From {2}, play {5}. Two stones north is a 5th up.", "__tile": null, "defUid": 28, "realEditorValues": [{
+								{ "__identifier": "text", "__type": "String", "__value": "You cannot walk on water, but you can leap it. Two stones south is two thirds down: a 5th. From {2}, play the {5} below. Two stones north is a 5th up.", "__tile": null, "defUid": 28, "realEditorValues": [{
 									"id": "V_String",
 									"params": [
-										"You cannot walk on water, but you can leap it. Two stones south is two thirds down: a 5th. From {2}, play {5}. Two stones north is a 5th up."
+										"You cannot walk on water, but you can leap it. Two stones south is two thirds down: a 5th. From {2}, play the {5} below. Two stones north is a 5th up."
 									]
 								}] },
 								{ "__identifier": "tile", "__type": "Int", "__value": 87, "__tile": null, "defUid": 29, "realEditorValues": [{ "id": "V_Int", "params": [87] }] },
