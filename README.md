@@ -2,7 +2,7 @@
 
 A music theory adventure for the piano keyboard. You walk a small top-down village by playing notes: every stepping stone is a note, and playing a neighbouring stone's note steps you onto it. The houses hold short games, gates open to chords, and fog lifts as you explore. You start in C major, where every note is a white key.
 
-Behind the village is a map of the circle of fifths: each key you clear lifts the fog from the keys a 5th either side of it. Every key holds five short games. So far only C major has a village; the other keys are played from the map.
+Behind the village is a map of the circle of fifths. Clearing C lifts the fog from G and F, a 5th either side of it; from there each key you clear opens the next one on, away from C, until the two roads meet at F♯ and D♭. Every key holds five short games. So far only C major has a village; the other keys are played from the map.
 
 It began as one game, the spires: spiral stairs where every stone is one semitone and the only way to move is by interval (`2` is a major 2nd, `m` `3` a minor 3rd, `5` a perfect 5th). Those 18 levels are still here, under "The old spires" on the map.
 
@@ -129,7 +129,7 @@ A MIDI keyboard works too (the MIDI button, in Chrome or Edge): play a note and 
 | `js/piano.js` | The piano on screen. |
 | `js/ldtk.js` | Reads the LDtk project into tiles and entities. Pure. |
 | `js/world.js` | Rules for the village: stones, gates, doors, fog, and the checks a map must pass. Pure. |
-| `js/progression.js` | The game as data: moves, spells, the tiles that answer them, and every challenge with what it needs and grants, out to all twelve keys. What is not agreed yet is marked `proposed`. Pure. |
+| `js/progression.js` | The game as data: moves, spells, the tiles that answer them, and every challenge with what it needs and grants, out to all twelve keys. The chain was agreed on #14; anything proposed later is marked `proposed`. Pure. |
 | `js/overworld.js` | The 2D canvas view of the village. Animates events; decides nothing. |
 | `js/village.js` | Loads the world and turns notes into steps. |
 | `js/scene.js` | The Three.js view. Draws the game and animates events; decides nothing. |

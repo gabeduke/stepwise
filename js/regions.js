@@ -1,5 +1,6 @@
 // The map: one region per major key, laid out as the circle of fifths.
-// C is open from the start; clearing a key lifts the fog from its neighbours.
+// C is open from the start; clearing a key lifts the fog from the next key on
+// round the circle, away from C.
 // Every region holds the same five activities, built here from the key alone.
 
 import { compile } from './levels.js';
@@ -102,7 +103,11 @@ export const activityById = (id) => REGIONS.flatMap((r) => r.activities).find((a
 export const neighbours = (region) => [REGIONS[(region.slot + 1) % 12], REGIONS[(region.slot + 11) % 12]];
 
 export const isCleared = (region, stars) => region.activities.every((a) => stars[a.id] > 0);
-// C is always open; any other key opens once a neighbour on the circle is cleared.
-export const isOpen = (region, stars, all = false) => all || region.id === 'C' || neighbours(region).some((n) => isCleared(n, stars));
+// One road into each key, from its neighbour nearer C: G, D … F♯ from the
+// sharp side, F, B♭ … D♭ from the flat side. The two roads meet between F♯
+// and D♭. C has none. js/progression.js lists the same roads.
+export const roadInto = (region) => (region.slot === 0 ? null : REGIONS[region.slot <= 6 ? region.slot - 1 : (region.slot + 1) % 12]);
+// C is always open; any other key opens once the key its road comes from is cleared.
+export const isOpen = (region, stars, all = false) => all || region.id === 'C' || isCleared(roadInto(region), stars);
 // The lowest keynote at or above C3: where a region's spire and scale run sit.
 export const homeMidi = (region) => midiOf('C3') + region.tonic;

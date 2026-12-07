@@ -43,6 +43,16 @@ test('the map is the circle of fifths, opening outward from C', () => {
   assert.equal(REGIONS.every((r) => isOpen(r, {}, true)), true, '?all opens everything');
 });
 
+test('one road into each key, from the side nearer C', () => {
+  const clear = (...keys) => Object.fromEntries(keys.flatMap((k) => regionById(k).activities.map((a) => [a.id, 1])));
+  const opened = (stars) => REGIONS.filter((r) => isOpen(r, stars)).map((r) => r.id);
+  assert.deepEqual(opened(clear('D')), ['C', 'A'], 'D cleared opens A, the key past it, and not G: G is reached from C');
+  assert.deepEqual(opened(clear('C', 'G')), ['C', 'G', 'D', 'F']);
+  assert.ok(!isOpen(regionById('D♭'), clear('F♯')), 'F♯ cleared does not open D♭');
+  assert.ok(isOpen(regionById('D♭'), clear('A♭')));
+  assert.ok(isOpen(regionById('F♯'), clear('B')));
+});
+
 test('every region has five activities that fit a 25-key controller', () => {
   for (const r of REGIONS) {
     assert.deepEqual(r.activities.map((a) => a.kind), ['find', 'run', 'chord', 'ear', 'spire'], r.id);

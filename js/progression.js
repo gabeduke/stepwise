@@ -13,8 +13,9 @@
 //   it, and the test proves that against the world file for every challenge
 //   that has a place there (`at`).
 // - `status: 'proposed'` marks an entry not agreed yet. On an entry that has
-//   shipped or was decided on #14, `proposed` names the part of it that is
-//   not agreed. `note` says more. isProposed() finds both.
+//   shipped, `proposed` names the part of it that is not agreed. `note` says
+//   more. isProposed() finds both. The chain as drafted was agreed on #14;
+//   what is still open is marked.
 // - The world is built only up to the frontier: the first challenge, in this
 //   list's order, with no place in the world file.
 
@@ -30,46 +31,49 @@ export const MOVES = [
   { id: 'move:3rd', world: '3rd', degrees: 2, name: 'a 3rd', map: 'north or south' },
   { id: 'move:5th', world: '5th', degrees: 4, name: 'a 5th (the leap)', map: 'two north or south, over water or a gap' },
   {
-    id: 'move:7th', degrees: 6, name: 'a 7th', map: null, status: 'proposed',
-    note: 'Where a 7th lies on the map is open: a 7th up is a step down in another octave, so it waits for moving by real keys.',
+    id: 'move:7th', degrees: 6, name: 'a 7th', map: null,
+    note: 'Granted in A, at a ledge. Where a 7th lies on the map is still open: a 7th up is a step down in another octave, so it waits for moving by real keys.',
   },
 ];
 
 // ── spells ──
 // A spell is chords played in order. One chord is the simplest spell, and
-// today's chord gates ask for one. Numerals are counted in the key you are in.
+// today's chord gates ask for one. Numerals are counted in the key you are in,
+// and every chord here is built from that key's own scale: a spell never asks
+// for a black key the player has not met in that key's village. (So ii and vi
+// add none: D-F-A and A-C-E in C, A-C-E and E-G-B in G.)
 export const CHORDS = { I: [0, 2, 4], ii: [1, 3, 5], IV: [3, 5, 0], V: [4, 6, 1], vi: [5, 0, 2] };
 export const SPELLS = [
   { id: 'spell:I', chords: ['I'], name: 'the I chord' },
   { id: 'spell:IV', chords: ['IV'], name: 'the IV chord' },
   { id: 'spell:V', chords: ['V'], name: 'the V chord' },
-  { id: 'spell:ii', chords: ['ii'], name: 'the ii chord', status: 'proposed' },
-  { id: 'spell:vi', chords: ['vi'], name: 'the vi chord', status: 'proposed' },
-  { id: 'spell:sleep', chords: ['I', 'vi'], name: 'Sleep', mood: 'moody', status: 'proposed', note: 'I falling to vi: home turns dim.' },
-  { id: 'spell:lightning', chords: ['V', 'I'], name: 'Lightning', mood: 'tense, resolving', status: 'proposed', note: 'V resolving to I: the tension breaks.' },
+  { id: 'spell:ii', chords: ['ii'], name: 'the ii chord' },
+  { id: 'spell:vi', chords: ['vi'], name: 'the vi chord' },
+  { id: 'spell:sleep', chords: ['I', 'vi'], name: 'Sleep', mood: 'moody', note: 'I falling to vi: home turns dim.' },
+  { id: 'spell:lightning', chords: ['V', 'I'], name: 'Lightning', mood: 'tense, resolving', note: 'V resolving to I: the tension breaks.' },
 ];
 
 // ── world tiles that answer a move or a spell ──
 export const TILES = [
-  { id: 'chord-gate', answers: ['spell:I', 'spell:IV', 'spell:V', 'spell:ii', 'spell:vi'], name: 'a gate that opens to a chord held beside it', note: 'Only I, IV and V gates exist; ii and vi gates are proposed.' },
+  { id: 'chord-gate', answers: ['spell:I', 'spell:IV', 'spell:V', 'spell:ii', 'spell:vi'], name: 'a gate that opens to a chord held beside it', note: 'Only I, IV and V gates are built; the ii gate comes with G.' },
   { id: 'star-gate', answers: ['star'], name: 'a gate that opens once enough games in the village are won' },
   { id: 'water', answers: ['move:5th'], name: 'water, crossed by leaping' },
-  { id: 'sleeper', answers: ['spell:sleep'], name: 'a watchman who turns you back until he sleeps', status: 'proposed' },
-  { id: 'thicket', answers: ['spell:lightning'], name: 'a thicket that lightning burns away', status: 'proposed' },
-  { id: 'ledge', answers: ['move:7th'], name: 'a ledge only a 7th reaches', status: 'proposed' },
+  { id: 'sleeper', answers: ['spell:sleep'], name: 'a watchman who turns you back until he sleeps' },
+  { id: 'thicket', answers: ['spell:lightning'], name: 'a thicket that lightning burns away' },
+  { id: 'ledge', answers: ['move:7th'], name: 'a ledge only a 7th reaches' },
 ];
 
-// Open on #14: steps and 3rds are both needed for the first door today (Find
-// the Note is a 3rd north of the road). An opening area before C could teach
-// them, but it can only join this list once it is built, or it becomes the
-// frontier with C built after it.
-export const STARTING = { keys: ['move:step', 'move:3rd'], status: 'proposed', note: 'Steps and 3rds are both needed to reach the first door.' };
+// Steps and 3rds are both needed for the first door (Find the Note is a 3rd
+// north of the road). The opening area that will teach them before C is built
+// together with moving by real keys, and joins this list then: added earlier,
+// it would be the frontier with C built after it.
+export const STARTING = { keys: ['move:step', 'move:3rd'], note: 'Steps and 3rds are both needed to reach the first door.' };
 export const START = STARTING.keys;
 
-// The keyboard range every move must fit, with one octave reset. Open on #14:
-// a MIDI keyboard may have 4 octaves, the piano on screen has 2, the
-// computer's A row about 1.
-export const RANGE = { lo: 48, hi: 72, name: 'two octaves, C3 to C5', status: 'proposed' };
+// The keyboard range every move must fit, with one octave reset: two octaves.
+// A MIDI keyboard may have 4, the piano on screen has 2, the computer's A row
+// about 1, where the reset cannot help.
+export const RANGE = { lo: 48, hi: 72, name: 'two octaves, C3 to C5' };
 
 export const isProposed = (x) => x.status === 'proposed' || !!x.proposed;
 
@@ -97,24 +101,22 @@ const C = [
   { id: 'C:find', kind: 'game', title: 'Find the Note', needs: ['move:step', 'move:3rd'], grants: [star('C', 'find')], at: { door: 'find' } },
   {
     id: 'C:jetty', kind: 'lesson', title: 'The jetty', needs: ['move:step', 'move:3rd'], grants: ['move:5th'], at: { says: 'you can leap it' },
-    proposed: 'that the leap is locked until the jetty',
-    note: 'The leap works anywhere today; the jetty is where it is explained. Locking it until then waits for moving by real keys.',
+    note: 'The leap works anywhere today; the jetty is where it is explained. Locking it until then comes with moving by real keys.',
   },
   { id: 'C:run', kind: 'game', title: 'Scale Run', needs: ['move:step', 'move:3rd', 'move:5th'], grants: [star('C', 'run')], at: { door: 'run' }, tile: 'water' },
   {
-    id: 'C:gate', kind: 'gate', title: 'The first star gate', needs: ['move:step', 'move:3rd', { count: 1, of: stars('C') }], grants: [], at: { gate: 'stars', needs: 1 }, tile: 'star-gate',
-    proposed: 'needs as a count: any one of the five C stars. Taking it away means holding none.',
+    id: 'C:gate', kind: 'gate', title: 'The first star gate', needs: ['move:step', { count: 1, of: stars('C') }], grants: [], at: { gate: 'stars', needs: 1 }, tile: 'star-gate',
+    note: 'On the road east of the start. Any one of the five C stars opens it; taking it away means holding none. The chord house and every chord gate are behind it.',
   },
   {
     id: 'C:chord', kind: 'game', title: 'Three Chords', needs: ['move:step', 'move:3rd', { count: 1, of: stars('C') }], grants: [star('C', 'chord'), 'spell:I', 'spell:IV', 'spell:V'], at: { door: 'chord' },
-    proposed: 'that Three Chords grants the I, IV and V spells',
-    note: 'The I gate can be reached, and held open, before it today.',
+    note: 'Every chord gate is behind the first star gate with it, so none is met before the house that teaches its chord. Nothing yet stops a player who knows a chord opening a gate before winning here: that waits for spells locked until taught, as moves are.',
   },
   { id: 'C:gate-IV', kind: 'gate', title: 'The IV gate', needs: ['move:step', 'move:3rd', { count: 1, of: stars('C') }, 'spell:IV'], grants: [], at: { gate: 'IV' }, tile: 'chord-gate' },
   { id: 'C:ear', kind: 'game', title: 'Play It Back', needs: ['move:step', 'move:3rd', { count: 1, of: stars('C') }, 'spell:IV'], grants: [star('C', 'ear')], at: { door: 'ear' } },
-  { id: 'C:gate-I', kind: 'gate', title: 'The I gate', needs: ['move:3rd', 'spell:I'], grants: [], at: { gate: 'I' }, tile: 'chord-gate' },
-  { id: 'C:gate-V', kind: 'gate', title: 'The V gate', needs: ['move:step', 'move:3rd', 'spell:I', 'spell:V'], grants: [], at: { gate: 'V' }, tile: 'chord-gate' },
-  { id: 'C:spire', kind: 'game', title: 'The Stair in the Mist', needs: ['move:step', 'move:3rd', 'spell:I', 'spell:V'], grants: [star('C', 'spire')], at: { door: 'spire' } },
+  { id: 'C:gate-I', kind: 'gate', title: 'The I gate', needs: ['move:step', 'move:3rd', { count: 1, of: stars('C') }, 'spell:I'], grants: [], at: { gate: 'I' }, tile: 'chord-gate' },
+  { id: 'C:gate-V', kind: 'gate', title: 'The V gate', needs: ['move:step', 'move:3rd', { count: 1, of: stars('C') }, 'spell:I', 'spell:V'], grants: [], at: { gate: 'V' }, tile: 'chord-gate' },
+  { id: 'C:spire', kind: 'game', title: 'The Stair in the Mist', needs: ['move:step', 'move:3rd', { count: 1, of: stars('C') }, 'spell:I', 'spell:V'], grants: [star('C', 'spire')], at: { door: 'spire' } },
   { id: 'C:road-G', kind: 'road', title: 'The road to G', needs: ['move:step', ...stars('C')], grants: [way('G')], at: [{ gate: 'stars', needs: 5, beside: { exit: 'G' } }, { exit: 'G' }], tile: 'star-gate' },
   { id: 'C:road-F', kind: 'road', title: 'The road to F', needs: ['move:step', ...stars('C')], grants: [way('F')], at: [{ gate: 'stars', needs: 5, beside: { exit: 'F' } }, { exit: 'F' }], tile: 'star-gate' },
 ].map((c) => ({ ...c, village: 'C' }));
@@ -127,23 +129,20 @@ function keyGames(key) {
 function road(from, to, extra = [], more = {}) {
   return {
     id: `${from}:road-${to}`, kind: 'road', title: `The road to ${to}`, village: from, needs: [...stars(from), ...extra], grants: [way(to)],
-    proposed: 'one road into each key, from the side nearer C',
-    note: 'The map opens a key once either neighbour is cleared.',
+    note: 'One road into each key, from the side nearer C: regions.js opens the map the same way.',
     ...more,
   };
 }
 
 // What each village adds on top of its games: one new idea each, as on #11.
-// All proposed.
-const proposed = (list) => list.map((c) => ({ ...c, status: 'proposed' }));
 const NEW = {
-  G: proposed([
+  G: [
     { id: 'G:two-chords', kind: 'game', title: 'Two Minor Chords', village: 'G', needs: [way('G')], grants: ['spell:ii', 'spell:vi'] },
     { id: 'G:gate-ii', kind: 'gate', title: 'The ii gate', village: 'G', needs: [way('G'), 'spell:ii'], grants: [], tile: 'chord-gate' },
     { id: 'G:sleep', kind: 'lesson', title: 'The lullaby', village: 'G', needs: [way('G'), 'spell:ii', 'spell:I', 'spell:vi'], grants: ['spell:sleep'], note: 'Taught behind the ii gate.' },
-  ]),
-  D: proposed([{ id: 'D:lightning', kind: 'lesson', title: 'The storm', village: 'D', needs: [way('D'), 'spell:V', 'spell:I'], grants: ['spell:lightning'] }]),
-  A: proposed([{ id: 'A:ledge', kind: 'lesson', title: 'The ledge', village: 'A', needs: [way('A')], grants: ['move:7th'] }]),
+  ],
+  D: [{ id: 'D:lightning', kind: 'lesson', title: 'The storm', village: 'D', needs: [way('D'), 'spell:V', 'spell:I'], grants: ['spell:lightning'] }],
+  A: [{ id: 'A:ledge', kind: 'lesson', title: 'The ledge', village: 'A', needs: [way('A')], grants: ['move:7th'] }],
 };
 // The lock on each road out, if it has more than five stars.
 const LOCK = {
@@ -159,7 +158,7 @@ function side(keys) {
     const next = keys[i + 1];
     if (!next) return;
     const lock = LOCK[key];
-    out.push(lock ? road(key, next, lock.extra, { tile: lock.tile, status: 'proposed' }) : road(key, next));
+    out.push(lock ? road(key, next, lock.extra, { tile: lock.tile }) : road(key, next));
   });
   return out;
 }
@@ -169,7 +168,7 @@ export const CHALLENGES = [
   ...side(CLOCKWISE),
   ...side(ANTICLOCKWISE),
   {
-    id: 'circle', kind: 'finale', title: 'The circle closes', village: null, needs: [...stars(CLOCKWISE.at(-1)), ...stars(ANTICLOCKWISE.at(-1))], grants: [], status: 'proposed',
+    id: 'circle', kind: 'finale', title: 'The circle closes', village: null, needs: [...stars(CLOCKWISE.at(-1)), ...stars(ANTICLOCKWISE.at(-1))], grants: [],
     note: 'F♯ and D♭ are the same notes: the two roads meet.',
   },
 ];

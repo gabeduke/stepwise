@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { levelByKey, parseProject } from '../js/ldtk.js';
 import { buildMap, reach } from '../js/world.js';
-import { regionById } from '../js/regions.js';
+import { regionById, roadInto } from '../js/regions.js';
 import { CHALLENGES, MODEL, MOVES, RANGE, START, STARTING, check, describeNeed, fewest, frontier, heldBefore, isProposed, needKeys, rangeProblems } from '../js/progression.js';
 
 const project = parseProject(JSON.parse(readFileSync(new URL('../world/stepwise.ldtk', import.meta.url), 'utf8')));
@@ -145,11 +145,20 @@ test('the frontier check catches something built after something that is not', (
   assert.deepEqual(f.problems, ['z is in the world, but y comes before it and is not.']);
 });
 
-test('what is not agreed is marked: the starting keys, the range, and every new spell, move and village', () => {
-  assert.ok(isProposed(STARTING) && isProposed(MODEL.range));
-  for (const id of ['C:jetty', 'C:gate', 'C:chord', 'G:two-chords', 'G:road-D', 'circle']) assert.ok(isProposed(CHALLENGES.find((c) => c.id === id) ?? {}), id);
-  for (const id of ['C:find', 'C:run', 'C:spire', 'C:road-G']) assert.ok(!isProposed(CHALLENGES.find((c) => c.id === id)), id);
-  for (const m of MOVES) assert.equal(isProposed(m), m.id === 'move:7th', m.id);
+test('the chain drafted on #14 is agreed: nothing in it is still marked proposed', () => {
+  // A new proposal is marked with status: 'proposed', and named here until it is agreed.
+  const open = [];
+  assert.deepEqual([STARTING, MODEL.range, ...MOVES, ...MODEL.spells, ...MODEL.tiles, ...CHALLENGES].filter(isProposed).map((x) => x.id ?? x.name), open);
+  assert.ok(isProposed({ status: 'proposed' }) && isProposed({ proposed: 'the part not agreed' }) && !isProposed({}));
+});
+
+test('the map opens each key by the model\'s one road in, from the side nearer C', () => {
+  for (const c of CHALLENGES.filter((c) => c.kind === 'road')) {
+    const to = regionById(c.grants[0].slice('way:'.length));
+    assert.equal(roadInto(to).id, c.village, `${c.id}`);
+  }
+  assert.equal(roadInto(regionById('C')), null);
+  assert.equal(CHALLENGES.filter((c) => c.kind === 'road').length, 11);
 });
 
 test('needs name only keys the model knows of', () => {

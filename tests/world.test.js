@@ -78,7 +78,7 @@ test('a door opens its game and can be walked off again', () => {
 test('a gate that counts wins stays shut until they are won', () => {
   const map = C();
   const w = new World(map);
-  play(w, 'D E');
+  play(w, 'D E F');
   const gate = w.gateHere();
   assert.equal(gate.opens, 'wins');
   assert.match(w.talk().text, /one more game/);
@@ -89,20 +89,24 @@ test('a gate that counts wins stays shut until they are won', () => {
 });
 
 test('a chord gate opens to its chord held together, and to nothing else', () => {
-  const w = new World(C());
-  play(w, 'A F');
+  // Past the first gate, at the east end of the road: the I gate is south,
+  // and the shut road out east counts wins. The chord gate is the one that speaks.
+  const w = new World(C(), { wins: 1 });
+  play(w, 'D E F G A B C D E');
+  assert.ok(w.options().some((o) => o.shut && o.node.opens === 'wins'));
   const gate = w.gateHere();
   assert.equal(gate.numeral, 'I');
   assert.match(w.talk().text, /C, E and G/);
   const here = w.at;
   // The chord a note at a time, or a wrong grip, changes nothing and moves nobody.
-  for (const m of [60, 64, 67]) assert.deepEqual(w.noteOn(m).map((e) => e.type), ['tone']);
+  // (The E you stand on just rings.)
+  for (const m of [60, 64, 67]) assert.deepEqual(w.noteOn(m).map((e) => e.type), [m % 12 === w.here.pc ? 'ring' : 'tone']);
   assert.deepEqual(w.held([60, 64]), []);
   assert.deepEqual(w.held([60, 64, 69]), []);
   assert.deepEqual(w.held([60, 64, 67, 71]), []);
   assert.equal(w.at, here);
   assert.deepEqual(w.held([48, 64, 67, 72]).map((e) => e.type), ['open']);
-  assert.equal(w.gateHere(), null);
+  assert.equal(w.gateHere().opens, 'wins', 'only the road out is still shut');
   assert.deepEqual(play(w, gate.name).map((e) => e.type), ['step']);
 });
 
@@ -129,23 +133,24 @@ test('the whole village can be walked from a keyboard alone', () => {
       }
     }
   };
+  walk('A C'); // a third south of the start, and back
   walk('B A C A'); // Find the Note, and back to the road
   walk('G F D G F E A G F E A G F E D C G F E G'); // the jetty, leaps across the pond and through the mist, to Scale Run
   walk('E F G C D E F G A E B D A'); // back round the south bank, then the shortcut: leap, leap, a third, leap to the road
-  walk('B C D E F G A B C D E G'); // back east, through the first gate
-  walk('B D F A G F E D F D E F G A B C D E'); // up to the lane, the chord house, then east to the IV gate
+  walk('B C D E F G A B C D E F G A C'); // back east, through the first gate, and north to the stair
+  walk('E G B D C B A G F E D F D E F G A B C D E'); // up to the lane, the chord house, then east to the IV gate
   assert.equal(w.gateHere().numeral, 'IV');
   w.held([65, 69, 72]);
-  walk('F G A C A G F E D C B A F D B G'); // Play It Back, then all the way down to the road
-  walk('E D C A F'); // home, and south to the I gate
+  walk('F G A C A G F E D B G E C A'); // Play It Back, then all the way down to the road
+  walk('B C D E'); // east through the mist, to the I gate
   w.held([60, 64, 67]);
-  walk('D B G E F');
+  walk('C A F D B G F E');
   assert.equal(w.gateHere().numeral, 'V');
   w.held([67, 71, 74]);
-  walk('G A B C E'); // the tower
+  walk('D C E'); // the tower
   assert.deepEqual([...won].sort(), [...GAMES].sort());
-  walk('C B A G F E G B D F A C'); // home again
-  walk('D E F G A B C D E F G'); // east through the mist to the road out
+  walk('C D E F G B D F A C E'); // back up to the road
+  walk('F G'); // and east through the gate to the road out
   assert.equal(w.here.kind, 'exit');
   assert.equal(w.here.to, 'G');
   walk('F E D C B A G F E D C B A G F E D C B A G F');

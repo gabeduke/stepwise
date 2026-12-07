@@ -222,9 +222,11 @@ export class World {
     });
   }
 
-  // A shut gate beside the player, if any.
+  // A shut gate beside the player, if any. A chord gate comes first: it can be
+  // opened where you stand, a gate counting wins cannot.
   gateHere() {
-    return this.options().find((o) => o.shut)?.node ?? null;
+    const shut = this.options().filter((o) => o.shut).map((o) => o.node);
+    return shut.find((g) => g.opens === 'chord') ?? shut[0] ?? null;
   }
 
   // Games won elsewhere open the gates that were counting them.
