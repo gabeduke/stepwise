@@ -92,11 +92,14 @@ function toggleLabels() {
 }
 
 // ── progress ──
+// A new game knows steps alone. A save without `moves` is from before moves
+// were locked (see the village's moves hook).
+const fresh = () => ({ stars: {}, moves: ['step'] });
 function loadProgress() {
   try {
-    return JSON.parse(localStorage.getItem(STORE)) || { stars: {} };
+    return JSON.parse(localStorage.getItem(STORE)) || fresh();
   } catch {
-    return { stars: {} };
+    return fresh();
   }
 }
 const progress = loadProgress();
@@ -635,7 +638,8 @@ const MOVE_LEARNED = {
 };
 const keyName = (midi) => `${nameIn(midi)}${Math.floor(midi / 12) - 1}`;
 function worldMoved(events = []) {
-  const stepped = events.some((e) => e.type === 'step');
+  // A step or an opened gate lets go of keys latched on the piano on screen.
+  const stepped = events.some((e) => e.type === 'step' || e.type === 'open');
   if (stepped || !events.length) {
     for (const m of latched) piano.setDown(m, held.has(m));
     latched.clear();

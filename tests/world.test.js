@@ -395,3 +395,25 @@ test('the Meadow is walked with steps alone until the villager teaches the 3rd, 
   assert.ok(events.some((e) => e.type === 'reset'), 'on two octaves, the long stair needs the octave reset');
   assert.equal(w.visited.size, w.map.nodes.size);
 });
+
+test('in C, the leap is learned on the jetty, and the village is walked with what the Meadow taught', () => {
+  const moves = new Set(['step', '3rd']);
+  const w = new World(C(), { moves });
+  const events = play(w, 'B A G F D');
+  assert.deepEqual(events.map((e) => e.type), ['step', 'step', 'step', 'step', 'step', 'learn']);
+  assert.equal(events.at(-1).move, '5th');
+  assert.match(w.talk().text, /you can leap it/);
+  // Before the jetty there is no leap to take; from it, G across the water.
+  assert.ok(w.options().some((o) => o.leap && o.node.name === 'G'));
+  const more = play(w, 'G F E A G F E A G F E D C G F E G');
+  for (const e of more) assert.ok(!['bump', 'blocked', 'wrong-way', 'unlearned'].includes(e.type), JSON.stringify(e));
+  assert.ok(more.some((e) => e.type === 'enter' && e.game === 'run'));
+});
+
+test('without the leap, the jetty is as far as the pond goes', () => {
+  const map = C();
+  const w = new World(map, { moves: new Set(['step', '3rd']) });
+  const seen = reach(buildMap(village, regionById('C').scale, 'C', { moves: ['step', '3rd'] }), () => true);
+  assert.ok(![...map.nodes.values()].some((n) => n.kind === 'door' && n.game === 'run' && seen.has(n.id)));
+  assert.equal(w.moves.has('5th'), false);
+});

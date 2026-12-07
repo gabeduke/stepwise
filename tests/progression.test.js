@@ -182,3 +182,15 @@ test('spells use only chords of the key: no black key the player has not met the
 test('needs name only keys the model knows of', () => {
   for (const c of CHALLENGES) for (const n of c.needs) for (const key of needKeys(n)) assert.match(key, /^(move|spell|star|way):/, `${c.id}: ${key}`);
 });
+
+test('every lesson that grants a move has a villager who teaches it, where the lesson stands', () => {
+  for (const c of CHALLENGES.filter((c) => c.at?.says && c.grants.some((k) => k.startsWith('move:')))) {
+    const level = levelOf(c);
+    if (!level) continue;
+    const talker = level.entities.find((e) => typeof e.fields.text === 'string' && e.fields.text.includes(c.at.says));
+    for (const k of c.grants.filter((k) => k.startsWith('move:'))) {
+      const move = MOVES.find((m) => m.id === k);
+      assert.equal(talker.fields.teaches, move.world, `${c.id}: the villager there should teach ${move.world}`);
+    }
+  }
+});
