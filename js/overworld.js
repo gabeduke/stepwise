@@ -40,6 +40,9 @@ export class Overworld {
     this.fx = [];
     this.fading = new Map(); // gate id -> when it began to open
     this.doorInfo = () => null;
+    // Screen space taken by panels over the canvas, in CSS pixels: speech
+    // bubbles keep clear of it. Set by whoever lays out the page.
+    this.cover = () => ({ left: 0 });
     this.last = 0;
     this.now = 0;
     this._loop = (ms) => {
@@ -255,13 +258,16 @@ export class Overworld {
     const cells = avoid.map((c) => this._at(c.cx, c.cy));
     const covered = (bx, by) =>
       cells.reduce((sum, [ax, ay]) => sum + Math.max(0, Math.min(bx + w, ax + T) - Math.max(bx, ax)) * Math.max(0, Math.min(by + h, ay + T) - Math.max(by, ay)), 0);
+    // Keep clear of a panel on the left, unless that leaves no room.
+    const panel = this.cover().left * this.dpr;
+    const minX = this.canvas.width - panel - 16 * this.dpr >= w ? panel + 8 * this.dpr : 8 * this.dpr;
     let best = null;
     for (const side of [below, !below]) {
       const tipY = side ? y + T * 1.08 : y - T * 0.08;
       // Keep clear of the top bar and of the piano along the bottom.
       const by = clamp(side ? tipY + tail : tipY - tail - h, 8 * this.dpr, this.canvas.height - h - 150 * this.dpr);
       for (const left of [tipX - w / 2, tipX - size * 1.2, tipX - w + size * 1.2]) {
-        const bx = clamp(left, 8 * this.dpr, this.canvas.width - w - 8 * this.dpr);
+        const bx = clamp(left, minX, this.canvas.width - w - 8 * this.dpr);
         const cost = covered(bx, by);
         if (!best || cost < best.cost - 1) best = { bx, by, side, tipY, cost };
       }

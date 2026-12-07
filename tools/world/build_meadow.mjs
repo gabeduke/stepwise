@@ -93,19 +93,19 @@ for (let y = 0; y < H; y++) {
     taken.add(at(x, y));
   }
 }
-// Flowers in the grass: it is a meadow.
-for (let i = 0; i < 40; i++) {
+// A few ferns and mushrooms, kept off the path and its edges.
+for (let i = 0; i < 30; i++) {
   const x = 1 + Math.floor(rand() * (W - 2));
   const y = 1 + Math.floor(rand() * (H - 2));
-  if (!taken.has(at(x, y)) && !entities.some((e) => e.x === x && e.y === y)) {
-    prop(x, y, rand() < 0.75 ? 17 : 29);
+  if (free(x, y) && rand() < 0.5) {
+    prop(x, y, rand() < 0.6 ? 17 : 29);
     taken.add(at(x, y));
   }
 }
 const ground = [];
 for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
   const r = rand();
-  ground.push([x, y, r < 0.55 ? 0 : r < 0.85 ? 1 : 2]);
+  ground.push([x, y, r < 0.45 ? 0 : r < 0.75 ? 1 : 2]); // tile 2 has flowers: it is a meadow
 }
 
 // ── into the project ──

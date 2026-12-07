@@ -565,6 +565,12 @@ const village = new Village($('world'), {
   exit: (to) => (village.has(to) ? arrive(to) : showRoad(to)),
 });
 
+// Speech bubbles in the village keep clear of the Remember panel.
+village.view.cover = () => {
+  const r = $('tutor').getBoundingClientRect();
+  return { left: r.width && r.left < 40 && getComputedStyle($('tutor')).display !== 'none' ? r.right : 0 };
+};
+
 // A new game starts in the opening area before C, if the world has one.
 const FIRST_PLACE = 'C:Meadow';
 const homePlace = () => progress.village ?? (village.has(FIRST_PLACE) ? FIRST_PLACE : 'C');
@@ -577,7 +583,7 @@ const placeTitle = (p) => {
 // Walking off one place's road into the next.
 function arrive(to) {
   showWorld(to);
-  say(`${placeTitle(to)} of ${region.name}.`, 'good');
+  say(to.includes(':') ? `${placeTitle(to)}, outside ${region.name}.` : `Down into the village of ${region.name}.`, 'good');
 }
 
 // Walk a place: a key's village or an area beside it. Falls back to the map
@@ -631,7 +637,7 @@ function worldMoved(events = []) {
   // A way on that is off the keys on screen: light the note you stand on, in
   // another octave, to move the hand there.
   const off = h.midis.filter((m) => m < piano.low || m > piano.high);
-  piano.hint(off.length ? { midis: h.midis, pcs: [h.here] } : h);
+  piano.hint(off.length ? { midis: [...h.midis, ...[-24, -12, 12, 24].map((o) => h.hand + o)] } : h);
   const s = village.state();
   $('lvl-concept').textContent = `Standing on ${s.at.note}${s.hand != null ? ` (${keyName(s.hand)})` : ''} · ${s.wins} of 5 games won`;
   for (const e of events) {

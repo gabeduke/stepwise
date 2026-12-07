@@ -198,7 +198,7 @@ test('a saved visit is restored, and survives stones that no longer exist', () =
 
 test('signs speak in the key of the village', () => {
   const f = new World(mapFor('F'));
-  assert.match(f.talk().text, /Every stone is a note/);
+  assert.match(f.talk().text, /The town has gone quiet/);
   // South of the start a sign names notes: in F major they are F and D.
   f.noteOn(60 + 2);
   assert.equal(f.here.name, 'D');
