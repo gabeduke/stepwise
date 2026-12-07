@@ -93,6 +93,17 @@ const TIMBRES = {
   },
 };
 
+TIMBRES.click = (midi) => ({
+  level: 0.16,
+  attack: 0.001,
+  send: 0.04,
+  cutoff: null,
+  partials: [
+    { ratio: 1, type: 'sine', gain: 1, decay: 1 },
+    { ratio: 2.76, type: 'sine', gain: 0.35, decay: 0.5 },
+  ],
+});
+
 const KIND_TIMBRE = { stone: 'stone', leap: 'stone', scale: 'stone', fall: 'stone', echo: 'glass', chord: 'warm', win: 'stone' };
 
 export class Synth {
@@ -199,6 +210,19 @@ export class Synth {
     notes.forEach((m, i) => this._play(m, { delay: i * step, dur: 0.7, vel: 0.7, kind: 'win' }));
     const at = notes.length * step + 0.08;
     notes.forEach((m, i) => this._play(m, { delay: at + i * 0.02, dur: 2.8, vel: 0.4, kind: 'win', timbre: 'warm' }));
+  }
+
+  // The audio clock, in seconds: what a metronome and a recording share, so
+  // they never drift apart. Before sound is unlocked, the page's clock.
+  now() {
+    return this.ctx ? this.ctx.currentTime : performance.now() / 1000;
+  }
+
+  // One tick of the metronome at `at` seconds on the audio clock; the first
+  // beat of a bar is higher.
+  click(at, accent = false) {
+    const delay = this.ctx ? at - this.ctx.currentTime - LOOKAHEAD : 0;
+    this._play(accent ? 96 : 89, { delay, dur: 0.06, vel: accent ? 0.9 : 0.6, kind: 'click', timbre: 'click' });
   }
 
   drone(pc, minor = false) {

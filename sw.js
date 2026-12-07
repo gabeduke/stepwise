@@ -30,6 +30,7 @@ const SHELL = [
   'js/regions.js',
   'js/scene.js',
   'js/theory.js',
+  'js/tune.js',
   'js/village.js',
   'js/world.js',
   'vendor/three/three.module.js',

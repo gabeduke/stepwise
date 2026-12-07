@@ -230,4 +230,5 @@ body.pond-on #pond { display: block; }
 body.pond-on #stage { visibility: hidden; }
 body.world-on #score, body.world-on #palette, body.world-on #cmd, body.world-on #btn-restart, body.world-on #btn-world { display: none; }
 /* In the village Listen plays the note you stand on, and Notes names the ways on. */
-body:not(.world-on) #btn-names { display: none; }
+body:not(.world-on) #btn-names, body:not(.world-on) #btn-rec, body:not(.world-on) #btn-replay, body:not(.world-on) #btn-beat { display: none; }
+#btn-rec.on { color: #ff8a8a; }

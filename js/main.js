@@ -12,6 +12,7 @@ import { Village } from './village.js';
 import { keyOfPlace } from './ldtk.js';
 import { SPELLS } from './progression.js';
 import { MidiNotes, listensTo } from './midi.js';
+import { Metronome, Recorder, songOf, songText, takeLength } from './tune.js';
 import { Pond } from './pond.js';
 import { installButton, keepSaves, registerServiceWorker } from './pwa.js';
 
@@ -137,6 +138,147 @@ function namesButton() {
   const shown = village.namesShown();
   $('btn-names').textContent = shown ? 'Notes: shown' : 'Notes: hidden';
   $('btn-names').setAttribute('aria-pressed', String(shown));
+}
+
+// ── tunes: record what you play in the village, hear it back ──
+// `c` starts and stops a recording, `p` plays the last one back, `m` turns the
+// metronome on or off and `[` `]` set its tempo. With the metronome on, a
+// recording waits out one bar first, and its notes are timed to the beat; the
+// take is also written as a song (js/tune.js), ready for the world file.
+// Everything runs on the audio clock, so the clicks and the notes agree.
+const TAKES = 'stepwise.takes';
+const BPM = 'stepwise.bpm';
+const TAKES_KEPT = 5;
+let takes = [];
+let bpm = 90;
+try {
+  takes = JSON.parse(localStorage.getItem(TAKES)) || [];
+  bpm = Number(localStorage.getItem(BPM)) || 90;
+} catch {}
+let rec = null; // the Recorder while recording, and what it was started with
+let recInfo = null;
+let metro = null; // the Metronome while it ticks
+let metroTimer = 0;
+let replay = null; // { timer, notes, i, t0, lit } while a take plays back
+const clock = () => synth.now() * 1000;
+
+function tuneButtons() {
+  $('btn-rec').textContent = rec ? 'Stop ■' : 'Record ●';
+  $('btn-rec').classList.toggle('on', !!rec);
+  $('btn-replay').textContent = replay ? 'Stop ■' : 'Replay';
+  $('btn-replay').disabled = !takes.length && !replay;
+  $('btn-beat').textContent = metro ? `Beat: ${bpm}` : 'Beat: off';
+  $('btn-beat').setAttribute('aria-pressed', String(!!metro));
+}
+
+function metroTick() {
+  if (!metro) return;
+  for (const b of metro.due(synth.now() + 0.15)) synth.click(b.at, b.accent);
+}
+
+function toggleBeat(on = !metro) {
+  clearInterval(metroTimer);
+  metro = null;
+  if (on) {
+    synth.unlock();
+    metro = new Metronome({ bpm });
+    metro.start(synth.now() + 0.1);
+    metroTimer = setInterval(metroTick, 40);
+    metroTick();
+  }
+  tuneButtons();
+}
+
+function setBpm(to) {
+  bpm = Math.max(40, Math.min(200, to));
+  try {
+    localStorage.setItem(BPM, String(bpm));
+  } catch {}
+  if (metro) toggleBeat(true);
+  else tuneButtons();
+}
+
+function toggleRecord() {
+  if (rec) return stopRecording();
+  stopReplay();
+  synth.unlock();
+  rec = new Recorder();
+  const w = village.world;
+  recInfo = { place, key: village.key, from: w?.at ?? null, bpm: metro ? bpm : null, beat0: null };
+  if (metro) {
+    // Start on the next bar after this one, so there is a bar to count in.
+    const t = metro.nextBar(synth.now() + 60 / bpm);
+    rec.start(t * 1000);
+    recInfo.beat0 = 0;
+    say(`Recording at ${bpm} beats a minute. Start on the high click. <kbd>c</kbd> stops.`);
+  } else say('Recording. Walk, play, wander: <kbd>c</kbd> stops.');
+  tuneButtons();
+}
+
+function stopRecording() {
+  if (!rec) return;
+  const take = { ...rec.stop(clock()), ...recInfo, made: Date.now() };
+  rec = null;
+  tuneButtons();
+  if (!take.notes.length) return say('Nothing was played, so nothing was kept.');
+  const home = regionById(take.key);
+  const song = home ? songOf(take, home.scale, { bpm: take.bpm ?? bpm, beat0: take.beat0 }) : [];
+  take.song = song.length ? songText(song) : null;
+  takes = [take, ...takes].slice(0, TAKES_KEPT);
+  try {
+    localStorage.setItem(TAKES, JSON.stringify(takes));
+  } catch {}
+  tuneButtons();
+  worldTips();
+  say(`Kept: ${take.notes.length} notes, ${(takeLength(take) / 1000).toFixed(1)} seconds. <kbd>p</kbd> plays it back.`, 'good');
+}
+
+function toggleReplay() {
+  if (replay) return stopReplay();
+  const take = takes[0];
+  if (!take) return;
+  if (rec) stopRecording();
+  synth.unlock();
+  const notes = take.notes.filter((n) => n.at >= 0).sort((a, b) => a.at - b.at);
+  replay = { notes, i: 0, t0: clock() + 150, lit: new Set(), timers: [] };
+  replayTick();
+  replay.timer = setInterval(replayTick, 100);
+  tuneButtons();
+  say('Playing back your last tune.');
+}
+
+// Schedule the notes due in the next half second: a long take never asks the
+// synth for more voices than it keeps.
+function replayTick() {
+  const r = replay;
+  if (!r) return;
+  const now = clock();
+  while (r.i < r.notes.length && r.t0 + r.notes[r.i].at < now + 500) {
+    const n = r.notes[r.i++];
+    const delay = Math.max(0, r.t0 + n.at - now);
+    const dur = Math.max(0.15, n.dur / 1000);
+    synth.note(n.midi, { delay: delay / 1000, dur: dur + 0.4 });
+    r.timers.push(setTimeout(() => (r.lit.add(n.midi), piano.setDown(n.midi, true)), delay));
+    r.timers.push(setTimeout(() => (r.lit.delete(n.midi), piano.setDown(n.midi, held.has(n.midi))), delay + dur * 1000));
+  }
+  const last = r.notes[r.notes.length - 1];
+  if (r.i >= r.notes.length && now > r.t0 + last.at + last.dur + 300) stopReplay();
+}
+
+function stopReplay() {
+  if (!replay) return;
+  clearInterval(replay.timer);
+  replay.timers.forEach(clearTimeout);
+  for (const m of replay.lit) piano.setDown(m, held.has(m));
+  replay = null;
+  tuneButtons();
+}
+
+// Leaving the village stops all three.
+function stopTunes() {
+  if (rec) stopRecording();
+  stopReplay();
+  if (metro) toggleBeat(false);
 }
 
 function toggleNames() {
@@ -509,6 +651,7 @@ function showHelp() {
     <p>Past the Meadow the stones you can step to are not named: only the note you stand on is. Work out the next one from it, by the rule above. <kbd>r</kbd> plays the note you stand on, and <kbd>v</kbd> (the Notes button) names the ways on again, or hides them, wherever you are.</p>
     <p><b>In a key's games</b> you play notes: on a MIDI keyboard, on the piano on screen, or on the <kbd>A</kbd> row (<kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> are the white keys from middle C, <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> the black; <kbd>z</kbd> and <kbd>x</kbd> move the row an octave down or up). <kbd>r</kbd> hears the clue again, <kbd>n</kbd> switches the piano's labels between note names and laptop keys, <kbd>Esc</kbd> opens the map.</p>
     <p>A MIDI keyboard also drives the map and the cards: play the note shown beside a choice, or any note to press the main button.</p>
+    <p><b>Your own tunes.</b> In the village <kbd>c</kbd> records what you play and <kbd>p</kbd> plays it back. <kbd>m</kbd> starts a metronome (<kbd>[</kbd> <kbd>]</kbd> slower or faster): a recording made to it starts on the high click, and is written out as a song too, in numbers of the scale.</p>
     <p><b>On a spire</b> each stone is one semitone and you move by interval, named the way musicians name it. Playing a note leaps to it.</p>
     <table>
       <tr><td><kbd>2</kbd> <kbd>3</kbd> <kbd>6</kbd> <kbd>7</kbd></td><td>major 2nd, 3rd, 6th, 7th</td></tr>
@@ -690,6 +833,7 @@ function showWorld(to = place ?? homePlace()) {
   $('lvl-title').textContent = placeTitle(to);
   saveWhere({ mode: 'world', key: to });
   const opened = village.open(to);
+  tuneButtons();
   worldTips();
   worldMoved();
   if (opened.length) say(gatesOpened(opened), 'good');
@@ -714,6 +858,8 @@ function worldTips() {
   if (moves.has('5th')) tips.push('Two north, over water: a 5th up. Two south: a 5th down.');
   if (!village.namesShown()) tips.push('Only the note you stand on is named. <kbd>r</kbd> plays it; <kbd>v</kbd> names the rest.');
   if (Object.keys(progress.stars).some((id) => id.endsWith(':chord'))) tips.push('Hold a chord to open a chord gate.');
+  tips.push('<kbd>c</kbd> records what you play, <kbd>p</kbd> plays it back. <kbd>m</kbd> is a metronome; <kbd>[</kbd> <kbd>]</kbd> set its speed.');
+  if (takes[0]?.song) tips.push(`Your last tune, as a song: <code>${takes[0].song}</code>`);
   $('tips').innerHTML = tips.map((t) => `<li>${t}</li>`).join('');
 }
 
@@ -806,7 +952,10 @@ function chrome() {
   document.body.classList.toggle('pond-on', inPond());
   view.paused = mode === 'world' || inPond();
   if (pond && !inPond()) pond.stop();
-  if (mode !== 'world') village.close();
+  if (mode !== 'world') {
+    village.close();
+    stopTunes();
+  }
   document.body.classList.toggle('keys-on', !!region);
   document.body.classList.toggle('drill-on', mode === 'drill');
   $('piano').hidden = !region;
@@ -1148,8 +1297,12 @@ function noteOn(midi) {
       markRow();
       if (labelKind === 'laptop') labelPiano();
       village.noteOn(meant);
+      rec?.on(meant, clock());
       say(`The <kbd>A</kbd> row moves ${meant < midi ? 'down' : 'up'} an octave: ${meant < midi ? 'down' : 'up'} the keyboard is the way the map goes.`);
-    } else village.noteOn(midi);
+    } else {
+      village.noteOn(midi);
+      rec?.on(midi, clock());
+    }
     village.held(allHeld());
     return;
   }
@@ -1168,6 +1321,7 @@ function noteOff(midi) {
   piano.setDown(midi, latched.has(midi));
   if (mode === 'drill' && playing && drill.spec.kind === 'chord') chordHeld();
   if (mode === 'world' && playing) village.held(allHeld());
+  rec?.off(midi, clock());
 }
 
 // The piano on screen. In a chord game a tap latches the key, because one
@@ -1289,6 +1443,10 @@ window.addEventListener('keydown', (e) => {
   if (mode === 'world') {
     if (key === '?') return showHelp();
     if (key === 'r') return village.listen();
+    if (key === 'c') return toggleRecord();
+    if (key === 'p') return toggleReplay();
+    if (key === 'm') return toggleBeat();
+    if (key === '[' || key === ']') return setBpm(bpm + (key === ']' ? 5 : -5));
     if (key === 'v') {
       toggleNames();
       return worldTips();
@@ -1364,6 +1522,9 @@ $('palette').addEventListener('click', (e) => {
 });
 
 $('btn-listen').onclick = () => playing && (mode === 'world' ? village.listen() : mode === 'drill' ? present(drill.promptEvent()) : apply(game.listen()));
+$('btn-rec').onclick = () => playing && mode === 'world' && toggleRecord();
+$('btn-replay').onclick = () => playing && mode === 'world' && toggleReplay();
+$('btn-beat').onclick = () => playing && mode === 'world' && toggleBeat();
 $('btn-names').onclick = () => {
   toggleNames();
   worldTips();
@@ -1460,6 +1621,7 @@ window.__stepwise = {
     mode,
     activity: activity?.id ?? null,
     world: mode === 'world' ? village.state() : null,
+    tune: { recording: !!rec, replaying: !!replay, beat: metro ? bpm : null, takes: takes.length, last: takes[0] ? { notes: takes[0].notes.length, song: takes[0].song } : null },
     drill: mode === 'drill' ? { index: drill.index, total: drill.total, misses: drill.misses, won: drill.won, prompt: $('prompt-big').textContent } : null,
     map: $('map').hidden ? null : { region: mapRegion?.id ?? null, open: REGIONS.filter((r) => isOpen(r, progress.stars, ALL)).map((r) => r.id) },
     card: $('card').hidden ? null : $('card-panel').querySelector('h2')?.textContent,

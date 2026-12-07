@@ -70,6 +70,8 @@ Script edits go through `tools/world/ldtk_edit.mjs`, which writes the file in LD
 
 **Things and spells.** A `Thing` stands on a cell of its own and answers a spell: chords of the key held one after another, any octaves, each within three seconds of the last (I to vi may keep C and E held). Its `spell` is a spell's name from [`js/progression.js`](js/progression.js) (`Sleep`, `Lightning`, `Fog`) or numerals in order (`vii°`, `V I`); `is` may name the tile it stands for there (`sleeper`), and the tests check it answers that tile's spell. Cast it while standing beside it and it is done for good: it goes (`gone`, a cricket caught) or stays changed (`doneTile`, or a mote that glows, a torch lit). It says `text` until then and `doneText` after. Beside one, the notes of its spell build the spell and do not move you, so the tests make sure every stone beside a thing has another way on. Nothing in the world uses these yet; [`tests/spells.test.js`](tests/spells.test.js) plays them on small made-up levels. `node tools/world/add_open_ground.mjs` added the layer and the entity to the world file.
 
+**Tunes.** In the village `c` records what you play and `p` plays it back; the last five are kept. `m` starts a metronome on the audio clock (`[` `]` set the tempo). A recording made to it starts on the next bar and is also written out as a *song*: degrees of the scale with lengths in beats, so it plays in any key, such as `1 1 5' 5 6 6 5:2 4 4 3 3 2 2 1:2` (`:2` two beats, `:1/2` half a beat, `r` a rest, each note the nearest of its degree to the one before, `'` and `,` an octave up or down). The lengths belong to the song, not to the stones, since a tune can stand on one stone twice for different times. [`js/tune.js`](js/tune.js) also says whether a song can be walked from a stone with the moves learned so far (a 4th, say, is not a move yet), which is what learning a song on the map will build on. Nothing in the world holds a song yet.
+
 Water is painted on the `Water` layer (IntGrid). It is only for looks: any two stones two apart north–south with no stone between are a leap, water or not, so leave a stone in the middle where no leap is wanted.
 
 Then run `npm test`. The tests read the saved file and say, in words, if a door is not at a dead end, a stone cannot be reached (counting leaps), a gate can be leapt to, a gate could trap someone holding its chord, or a game is missing.
@@ -144,6 +146,8 @@ A MIDI keyboard works too (the MIDI button, in Chrome or Edge): play a note and 
 | `js/ldtk.js` | Reads the LDtk project into tiles and entities. Pure. |
 | `js/world.js` | Rules for the village: stones, gates, doors, fog, and the checks a map must pass. Pure. |
 | `js/progression.js` | The game as data: moves, spells, the tiles that answer them, and every challenge with what it needs and grants, out to all twelve keys. The chain was agreed on #14; anything proposed later is marked `proposed`. Pure. |
+| `js/spells.js` | Chords of the key held one after another, heard as spells. Pure. |
+| `js/tune.js` | Takes recorded as played, songs as degrees and beats, the metronome's beats, and whether a song can be walked. Pure. |
 | `js/overworld.js` | The 2D canvas view of the village. Animates events; decides nothing. |
 | `js/village.js` | Loads the world and turns notes into steps. |
 | `js/scene.js` | The Three.js view. Draws the game and animates events; decides nothing. |
