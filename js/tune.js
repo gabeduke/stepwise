@@ -195,14 +195,18 @@ export function songOf(take, scale, { bpm = 90, beat0 = null } = {}) {
   if (!notes.length) return [];
   const half = (ms) => Math.round((ms / beat) * 2) / 2;
   const out = [];
-  let t = 0; // in beats, where the song has got to
+  let t = null; // in beats, where the song has got to: it starts on its first note
   notes.forEach((n, i) => {
-    const start = Math.max(t, half(n.at - zero));
-    if (start > t) out.push({ rest: true, beats: start - t });
-    // A note lasts to the next, unless let go well before it: then the gap is a rest.
-    const held = Math.max(0.5, half(n.dur));
-    const next = notes[i + 1] ? Math.max(start + 0.5, half(notes[i + 1].at - zero)) : start + held;
-    const beats = next - start - held >= 0.5 ? held : next - start;
+    const start = t == null ? half(n.at - zero) : Math.max(t, half(n.at - zero));
+    if (t != null && start > t) out.push({ rest: true, beats: start - t });
+    // A note lasts to the next one. Only a silence of most of a beat after it
+    // is a rest: a hand lifting between notes is not.
+    const after = notes[i + 1];
+    const silence = after ? (after.at - n.at - n.dur) / beat : 0;
+    // Notes are let go a little early: how long one was held is rounded up.
+    const held = Math.max(0.5, Math.ceil((n.dur / beat) * 2 - 0.25) / 2);
+    const next = after ? Math.max(start + 0.5, half(after.at - zero)) : start + held;
+    const beats = silence >= 0.75 ? Math.min(held, next - start - 0.5) || 0.5 : next - start;
     out.push({ step: deg.get(mod(n.midi, 12)) + 7 * Math.floor((n.midi - keynote) / 12), beats });
     t = start + beats;
   });

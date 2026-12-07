@@ -102,10 +102,13 @@ test('a take timed to the metronome becomes a song, rests and all', () => {
   play(67, 6, 2);
   // a beat's rest
   play(65, 9, 0.5);
-  play(61, 9.5, 0.5); // C sharp: not in C, left out
+  play(61, 9.5, 0.5); // C sharp: not in C, left out; the lift after 4 is no rest
   play(64, 10, 1);
   const take = r.stop(6000);
-  assert.equal(songText(songOf(take, C, { bpm: 120, beat0: 0 })), "1 1 5' 5 6 6 5:2 r 4:1/2 r:1/2 3");
+  assert.equal(songText(songOf(take, C, { bpm: 120, beat0: 0 })), "1 1 5' 5 6 6 5:2 r 4 3");
+  // Played a little late throughout, lifting between notes: no rests, and none to start.
+  const late = { notes: [0, 1, 2, 3].map((b, i) => ({ midi: [60, 62, 64, 60][i], at: 182 + b * 667, dur: 499 })) };
+  assert.equal(songText(songOf(late, C, { bpm: 90, beat0: 0 })), '1 2 3 1');
   // Without a metronome it counts from the first note.
   assert.equal(songText(songOf({ notes: [{ midi: 64, at: 3000, dur: 400 }, { midi: 62, at: 3500, dur: 900 }] }, C, { bpm: 120 })), '3 2:2');
 });
