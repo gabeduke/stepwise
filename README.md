@@ -129,6 +129,7 @@ A MIDI keyboard works too (the MIDI button, in Chrome or Edge): play a note and 
 | `js/piano.js` | The piano on screen. |
 | `js/ldtk.js` | Reads the LDtk project into tiles and entities. Pure. |
 | `js/world.js` | Rules for the village: stones, gates, doors, fog, and the checks a map must pass. Pure. |
+| `js/progression.js` | The game as data: moves, spells, the tiles that answer them, and every challenge with what it needs and grants, out to all twelve keys. What is not agreed yet is marked `proposed`. Pure. |
 | `js/overworld.js` | The 2D canvas view of the village. Animates events; decides nothing. |
 | `js/village.js` | Loads the world and turns notes into steps. |
 | `js/scene.js` | The Three.js view. Draws the game and animates events; decides nothing. |
@@ -143,6 +144,15 @@ npm test
 ```
 
 Every level's intended route is played to a win at par, and the solver checks that each level is winnable and that par is the best possible for every roll of the echo stones. The keyboard games are played to a win in all twelve keys, and each key's spire is proved winnable by note and by interval. The village file is checked as saved, in all twelve keys, and walked end to end by note.
+
+The progression model (`js/progression.js`) is checked too:
+- the challenges can be beaten in the order listed, with no cycles;
+- every key is a starting key or granted once, and every key is needed;
+- the frontier, the first challenge with no place in the world file, has nothing built after it;
+- each challenge in the C village can be reached with exactly the keys it lists, and not without any one of them;
+- every move can be played up and down between C3 and C5 with at most one octave reset.
+
+To build the next part of the world, place the frontier challenge in LDtk with an `at` in the model, and run `npm test`.
 
 `window.__stepwise` in the browser console exposes the game, the view and the synth's note log. `__stepwise.press('3 m3 -2')` plays moves, `__stepwise.play('G:run')` starts a game, `__stepwise.world('C')` opens a village (`__stepwise.state().world` says where you stand and which notes lead on), and `__stepwise.onMidi({ data: [0x90, 60, 100] })` is a MIDI note-on without a controller.
 

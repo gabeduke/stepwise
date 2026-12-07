@@ -222,7 +222,7 @@ test('in C, every leap is a perfect 5th, in every key', () => {
 
 test('the village needs leaps: without them the pond and the Scale Run door are out of reach', () => {
   const level = project.levels[0];
-  const off = buildMap(level, regionById('C').scale, 'C', { leaps: false });
+  const off = buildMap(level, regionById('C').scale, 'C', { moves: ['step', '3rd'] });
   const all = reach(off, () => true);
   const lost = [...off.nodes.values()].filter((n) => !all.has(n.id));
   assert.ok(lost.some((n) => n.kind === 'door' && n.game === 'run'));

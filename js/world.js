@@ -35,9 +35,14 @@ const LEAPS = [
 ];
 const cell = (x, y) => `${x},${y}`;
 
+// The moves the village knows, as js/progression.js names them (move:step …): a step
+// is east or west, a third north or south, a 5th the leap.
+export const WORLD_MOVES = ['step', '3rd', '5th'];
+
 // level: one level from ldtk.js. scale: the key's seven notes, [{ pc, name }].
-// leaps: false builds the village as it was before the leap, for the tests.
-export function buildMap(level, scale, key = level.fields.key, { leaps = true } = {}) {
+// moves: the moves unlocked, so the tests can ask what can be reached without one.
+export function buildMap(level, scale, key = level.fields.key, { moves = WORLD_MOVES } = {}) {
+  const can = new Set(moves);
   const start = level.entities.find((e) => e.kind === 'Start');
   const sx = start?.cx ?? 0;
   const sy = start?.cy ?? 0;
@@ -92,10 +97,11 @@ export function buildMap(level, scale, key = level.fields.key, { leaps = true } 
   for (const n of nodes.values()) {
     n.next = [];
     for (const d of DIRS) {
+      if (!can.has(d.dx ? 'step' : '3rd')) continue;
       const other = byCell.get(cell(n.cx + d.dx, n.cy + d.dy));
       if (other) n.next.push({ dir: d.dir, id: other.id });
     }
-    if (!leaps) continue;
+    if (!can.has('5th')) continue;
     for (const d of LEAPS) {
       const over = cell(n.cx + d.dx / 2, n.cy + d.dy / 2);
       const other = byCell.get(cell(n.cx + d.dx, n.cy + d.dy));
