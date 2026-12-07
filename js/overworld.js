@@ -496,8 +496,7 @@ export class Overworld {
     // under them on the water.
     const [px, py] = this._at(this.pos.x, this.pos.y);
     const afloat = (hop ? (hop.from.ground === 'water' && hop.to.ground === 'water') || (lift < 0.05 && hop.to.ground === 'water') : world.here.ground === 'water');
-    if (afloat) this._boat(px + ox, py + oy, ms);
-    else {
+    if (!afloat) {
       ctx.fillStyle = 'rgba(0,0,0,0.28)';
       ctx.beginPath();
       const high = Math.min(lift, 0.6); // a leap's shadow stops shrinking at a hop's height and a half
@@ -511,6 +510,8 @@ export class Overworld {
       const here = world.here;
       this._pill(here.name, this.pos.x, this.pos.y, { scale: 0.62, oy: T * 0.62, bg: '#1d2a24', fg: '#fff', border: `hsl(${HUES[here.degree]} 80% 55%)` });
     }
+    // The boat's hull goes over the player's legs, so they sit in it.
+    if (afloat) this._boat(px + ox, py + oy, ms);
     const emote = this.fx.findLast((f) => f.kind === 'emote');
     // Up and to the right, on a diagonal, where no way on is ever named.
     if (emote) this._pill(emote.text, this.pos.x + 0.95, this.pos.y, { scale: 0.75, oy: -T * (0.9 + ((ms - emote.t0) / emote.dur) * 0.15), bg: '#1d2a24', fg: '#fff' });
@@ -665,15 +666,15 @@ export class Overworld {
     // A mote that drifts and pulses; lit, it is warm and bright.
     const dx = Math.sin(ms / 520 + t.cx) * T * 0.12;
     const dy = Math.cos(ms / 410 + t.cy) * T * 0.08;
-    const glow = lit ? 0.42 : 0.24 + 0.06 * Math.sin(ms / 260 + t.cx);
+    const glow = lit ? 0.6 : 0.4 + 0.08 * Math.sin(ms / 260 + t.cx);
     const g = ctx.createRadialGradient(x + T / 2 + dx, y + T / 2 + dy, 0, x + T / 2 + dx, y + T / 2 + dy, T * glow);
     g.addColorStop(0, `rgba(255,236,150,${(0.95 * alpha).toFixed(3)})`);
     g.addColorStop(1, 'rgba(255,200,90,0)');
     ctx.fillStyle = g;
     ctx.fillRect(x - T / 2, y - T / 2, T * 2, T * 2);
-    const s = Math.max(2, Math.round(this.S * (lit ? 2 : 1.4)));
+    const s = Math.max(3, Math.round(this.S * (lit ? 2.6 : 2.2)));
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = lit ? '#fff6c8' : '#2f3a1e';
+    ctx.fillStyle = lit ? '#fff6c8' : '#3b2a12';
     ctx.fillRect(Math.round(x + T / 2 + dx - s / 2), Math.round(y + T / 2 + dy - s / 2), s, s);
     ctx.globalAlpha = 1;
   }
@@ -684,19 +685,23 @@ export class Overworld {
     const S = this.S;
     const T = TILE * S;
     const rock = Math.round(Math.sin(ms / 500) * S * 0.5);
-    const top = y + T * 0.62 + rock;
+    const top = y + T * 0.58 + rock;
+    const l = x - S * 3;
+    const r = x + T + S * 3;
+    ctx.fillStyle = RIPPLE;
+    ctx.fillRect(l - S * 2, top + S * 6, r - l + S * 4, S);
     ctx.fillStyle = '#5a3a22';
     ctx.beginPath();
-    ctx.moveTo(x + S, top);
-    ctx.lineTo(x + T - S, top);
-    ctx.lineTo(x + T - S * 3, top + S * 5);
-    ctx.lineTo(x + S * 3, top + S * 5);
+    ctx.moveTo(l, top);
+    ctx.lineTo(r, top);
+    ctx.lineTo(r - S * 3, top + S * 6);
+    ctx.lineTo(l + S * 3, top + S * 6);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = '#8a5a34';
-    ctx.fillRect(x + S, top, T - S * 2, S * 1.5);
-    ctx.fillStyle = RIPPLE;
-    ctx.fillRect(x, top + S * 5, T, S);
+    ctx.fillStyle = '#a8703f';
+    ctx.fillRect(l, top, r - l, S * 2);
+    ctx.fillStyle = '#3c2616';
+    ctx.fillRect(l + S, top + S * 3, r - l - S * 2, S);
   }
 
   // A way on without its note: a small ring on the stone, the same for every
