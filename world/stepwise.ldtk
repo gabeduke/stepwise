@@ -137,15 +137,7 @@
 			"autoTilesKilledByOtherLayerUid": null,
 			"uiFilterTags": [],
 			"useAsyncRender": false,
-			"intGridValues": [
-				{
-					"value": 1,
-					"identifier": "Water",
-					"color": "#2B6F9E",
-					"tile": null,
-					"groupUid": 0
-				}
-			],
+			"intGridValues": [{ "value": 1, "identifier": "Water", "color": "#2B6F9E", "tile": null, "groupUid": 0 }],
 			"intGridValuesGroups": [],
 			"autoRuleGroups": [],
 			"autoSourceLayerDefUid": null,
@@ -2278,34 +2270,17 @@
 							"__grid": [16,14],
 							"__pivot": [0,0],
 							"__tags": [],
-							"__tile": {
-								"tilesetUid": 1,
-								"x": 112,
-								"y": 48,
-								"w": 16,
-								"h": 16
-							},
+							"__tile": { "tilesetUid": 1, "x": 112, "y": 48, "w": 16, "h": 16 },
 							"__smartColor": "#C8D0D8",
 							"iid": "e45709ec-ba91-98ca-53f3-82ce0a940295",
 							"width": 16,
 							"height": 16,
 							"defUid": 11,
 							"px": [256,224],
-							"fieldInstances": [
-								{
-									"__identifier": "hidden",
-									"__type": "Bool",
-									"__value": false,
-									"__tile": null,
-									"defUid": 20,
-									"realEditorValues": [
-										{
-											"id": "V_Bool",
-											"params": [false]
-										}
-									]
-								}
-							],
+							"fieldInstances": [{ "__identifier": "hidden", "__type": "Bool", "__value": false, "__tile": null, "defUid": 20, "realEditorValues": [{
+								"id": "V_Bool",
+								"params": [ false ]
+							}] }],
 							"__worldX": 256,
 							"__worldY": 224
 						},
@@ -2314,34 +2289,17 @@
 							"__grid": [14,16],
 							"__pivot": [0,0],
 							"__tags": [],
-							"__tile": {
-								"tilesetUid": 1,
-								"x": 112,
-								"y": 48,
-								"w": 16,
-								"h": 16
-							},
+							"__tile": { "tilesetUid": 1, "x": 112, "y": 48, "w": 16, "h": 16 },
 							"__smartColor": "#C8D0D8",
 							"iid": "eb5c7602-da8c-384c-bc22-c447cd744555",
 							"width": 16,
 							"height": 16,
 							"defUid": 11,
 							"px": [224,256],
-							"fieldInstances": [
-								{
-									"__identifier": "hidden",
-									"__type": "Bool",
-									"__value": false,
-									"__tile": null,
-									"defUid": 20,
-									"realEditorValues": [
-										{
-											"id": "V_Bool",
-											"params": [false]
-										}
-									]
-								}
-							],
+							"fieldInstances": [{ "__identifier": "hidden", "__type": "Bool", "__value": false, "__tile": null, "defUid": 20, "realEditorValues": [{
+								"id": "V_Bool",
+								"params": [ false ]
+							}] }],
 							"__worldX": 224,
 							"__worldY": 256
 						},
@@ -2350,34 +2308,17 @@
 							"__grid": [15,16],
 							"__pivot": [0,0],
 							"__tags": [],
-							"__tile": {
-								"tilesetUid": 1,
-								"x": 112,
-								"y": 48,
-								"w": 16,
-								"h": 16
-							},
+							"__tile": { "tilesetUid": 1, "x": 112, "y": 48, "w": 16, "h": 16 },
 							"__smartColor": "#C8D0D8",
 							"iid": "fd6b2f09-410d-fc37-6520-806c2b6e225c",
 							"width": 16,
 							"height": 16,
 							"defUid": 11,
 							"px": [240,256],
-							"fieldInstances": [
-								{
-									"__identifier": "hidden",
-									"__type": "Bool",
-									"__value": false,
-									"__tile": null,
-									"defUid": 20,
-									"realEditorValues": [
-										{
-											"id": "V_Bool",
-											"params": [false]
-										}
-									]
-								}
-							],
+							"fieldInstances": [{ "__identifier": "hidden", "__type": "Bool", "__value": false, "__tile": null, "defUid": 20, "realEditorValues": [{
+								"id": "V_Bool",
+								"params": [ false ]
+							}] }],
 							"__worldX": 240,
 							"__worldY": 256
 						},
@@ -2386,34 +2327,17 @@
 							"__grid": [16,16],
 							"__pivot": [0,0],
 							"__tags": [],
-							"__tile": {
-								"tilesetUid": 1,
-								"x": 112,
-								"y": 48,
-								"w": 16,
-								"h": 16
-							},
+							"__tile": { "tilesetUid": 1, "x": 112, "y": 48, "w": 16, "h": 16 },
 							"__smartColor": "#C8D0D8",
 							"iid": "0cd486fc-d9a5-efe2-ded9-74affc543436",
 							"width": 16,
 							"height": 16,
 							"defUid": 11,
 							"px": [256,256],
-							"fieldInstances": [
-								{
-									"__identifier": "hidden",
-									"__type": "Bool",
-									"__value": false,
-									"__tile": null,
-									"defUid": 20,
-									"realEditorValues": [
-										{
-											"id": "V_Bool",
-											"params": [false]
-										}
-									]
-								}
-							],
+							"fieldInstances": [{ "__identifier": "hidden", "__type": "Bool", "__value": false, "__tile": null, "defUid": 20, "realEditorValues": [{
+								"id": "V_Bool",
+								"params": [ false ]
+							}] }],
 							"__worldX": 256,
 							"__worldY": 256
 						},
@@ -2422,34 +2346,17 @@
 							"__grid": [11,16],
 							"__pivot": [0,0],
 							"__tags": [],
-							"__tile": {
-								"tilesetUid": 1,
-								"x": 112,
-								"y": 48,
-								"w": 16,
-								"h": 16
-							},
+							"__tile": { "tilesetUid": 1, "x": 112, "y": 48, "w": 16, "h": 16 },
 							"__smartColor": "#C8D0D8",
 							"iid": "b0a47e33-fed2-e6d8-c0c8-0633184016bd",
 							"width": 16,
 							"height": 16,
 							"defUid": 11,
 							"px": [176,256],
-							"fieldInstances": [
-								{
-									"__identifier": "hidden",
-									"__type": "Bool",
-									"__value": false,
-									"__tile": null,
-									"defUid": 20,
-									"realEditorValues": [
-										{
-											"id": "V_Bool",
-											"params": [false]
-										}
-									]
-								}
-							],
+							"fieldInstances": [{ "__identifier": "hidden", "__type": "Bool", "__value": false, "__tile": null, "defUid": 20, "realEditorValues": [{
+								"id": "V_Bool",
+								"params": [ false ]
+							}] }],
 							"__worldX": 176,
 							"__worldY": 256
 						},
@@ -2458,34 +2365,17 @@
 							"__grid": [4,18],
 							"__pivot": [0,0],
 							"__tags": [],
-							"__tile": {
-								"tilesetUid": 1,
-								"x": 112,
-								"y": 48,
-								"w": 16,
-								"h": 16
-							},
+							"__tile": { "tilesetUid": 1, "x": 112, "y": 48, "w": 16, "h": 16 },
 							"__smartColor": "#C8D0D8",
 							"iid": "f1311bc1-5de2-c077-a695-ac8bbf84e6b2",
 							"width": 16,
 							"height": 16,
 							"defUid": 11,
 							"px": [64,288],
-							"fieldInstances": [
-								{
-									"__identifier": "hidden",
-									"__type": "Bool",
-									"__value": false,
-									"__tile": null,
-									"defUid": 20,
-									"realEditorValues": [
-										{
-											"id": "V_Bool",
-											"params": [false]
-										}
-									]
-								}
-							],
+							"fieldInstances": [{ "__identifier": "hidden", "__type": "Bool", "__value": false, "__tile": null, "defUid": 20, "realEditorValues": [{
+								"id": "V_Bool",
+								"params": [ false ]
+							}] }],
 							"__worldX": 64,
 							"__worldY": 288
 						},
@@ -2494,34 +2384,17 @@
 							"__grid": [5,18],
 							"__pivot": [0,0],
 							"__tags": [],
-							"__tile": {
-								"tilesetUid": 1,
-								"x": 112,
-								"y": 48,
-								"w": 16,
-								"h": 16
-							},
+							"__tile": { "tilesetUid": 1, "x": 112, "y": 48, "w": 16, "h": 16 },
 							"__smartColor": "#C8D0D8",
 							"iid": "41ece45c-0cea-3e84-ee9e-38a8b730c7ab",
 							"width": 16,
 							"height": 16,
 							"defUid": 11,
 							"px": [80,288],
-							"fieldInstances": [
-								{
-									"__identifier": "hidden",
-									"__type": "Bool",
-									"__value": false,
-									"__tile": null,
-									"defUid": 20,
-									"realEditorValues": [
-										{
-											"id": "V_Bool",
-											"params": [false]
-										}
-									]
-								}
-							],
+							"fieldInstances": [{ "__identifier": "hidden", "__type": "Bool", "__value": false, "__tile": null, "defUid": 20, "realEditorValues": [{
+								"id": "V_Bool",
+								"params": [ false ]
+							}] }],
 							"__worldX": 80,
 							"__worldY": 288
 						},
@@ -2530,34 +2403,17 @@
 							"__grid": [6,18],
 							"__pivot": [0,0],
 							"__tags": [],
-							"__tile": {
-								"tilesetUid": 1,
-								"x": 112,
-								"y": 48,
-								"w": 16,
-								"h": 16
-							},
+							"__tile": { "tilesetUid": 1, "x": 112, "y": 48, "w": 16, "h": 16 },
 							"__smartColor": "#C8D0D8",
 							"iid": "0195d256-4ec2-f9a6-50bd-5bb2635457b9",
 							"width": 16,
 							"height": 16,
 							"defUid": 11,
 							"px": [96,288],
-							"fieldInstances": [
-								{
-									"__identifier": "hidden",
-									"__type": "Bool",
-									"__value": false,
-									"__tile": null,
-									"defUid": 20,
-									"realEditorValues": [
-										{
-											"id": "V_Bool",
-											"params": [false]
-										}
-									]
-								}
-							],
+							"fieldInstances": [{ "__identifier": "hidden", "__type": "Bool", "__value": false, "__tile": null, "defUid": 20, "realEditorValues": [{
+								"id": "V_Bool",
+								"params": [ false ]
+							}] }],
 							"__worldX": 96,
 							"__worldY": 288
 						},
@@ -2566,34 +2422,17 @@
 							"__grid": [6,20],
 							"__pivot": [0,0],
 							"__tags": [],
-							"__tile": {
-								"tilesetUid": 1,
-								"x": 112,
-								"y": 48,
-								"w": 16,
-								"h": 16
-							},
+							"__tile": { "tilesetUid": 1, "x": 112, "y": 48, "w": 16, "h": 16 },
 							"__smartColor": "#C8D0D8",
 							"iid": "1744574a-51b0-d0c2-05c2-e82fdc416b9d",
 							"width": 16,
 							"height": 16,
 							"defUid": 11,
 							"px": [96,320],
-							"fieldInstances": [
-								{
-									"__identifier": "hidden",
-									"__type": "Bool",
-									"__value": false,
-									"__tile": null,
-									"defUid": 20,
-									"realEditorValues": [
-										{
-											"id": "V_Bool",
-											"params": [false]
-										}
-									]
-								}
-							],
+							"fieldInstances": [{ "__identifier": "hidden", "__type": "Bool", "__value": false, "__tile": null, "defUid": 20, "realEditorValues": [{
+								"id": "V_Bool",
+								"params": [ false ]
+							}] }],
 							"__worldX": 96,
 							"__worldY": 320
 						},
@@ -2602,34 +2441,17 @@
 							"__grid": [7,20],
 							"__pivot": [0,0],
 							"__tags": [],
-							"__tile": {
-								"tilesetUid": 1,
-								"x": 112,
-								"y": 48,
-								"w": 16,
-								"h": 16
-							},
+							"__tile": { "tilesetUid": 1, "x": 112, "y": 48, "w": 16, "h": 16 },
 							"__smartColor": "#C8D0D8",
 							"iid": "406b7577-68bc-6cc9-6d4c-2ed6440eb2b6",
 							"width": 16,
 							"height": 16,
 							"defUid": 11,
 							"px": [112,320],
-							"fieldInstances": [
-								{
-									"__identifier": "hidden",
-									"__type": "Bool",
-									"__value": false,
-									"__tile": null,
-									"defUid": 20,
-									"realEditorValues": [
-										{
-											"id": "V_Bool",
-											"params": [false]
-										}
-									]
-								}
-							],
+							"fieldInstances": [{ "__identifier": "hidden", "__type": "Bool", "__value": false, "__tile": null, "defUid": 20, "realEditorValues": [{
+								"id": "V_Bool",
+								"params": [ false ]
+							}] }],
 							"__worldX": 112,
 							"__worldY": 320
 						},
@@ -2638,34 +2460,17 @@
 							"__grid": [8,20],
 							"__pivot": [0,0],
 							"__tags": [],
-							"__tile": {
-								"tilesetUid": 1,
-								"x": 112,
-								"y": 48,
-								"w": 16,
-								"h": 16
-							},
+							"__tile": { "tilesetUid": 1, "x": 112, "y": 48, "w": 16, "h": 16 },
 							"__smartColor": "#C8D0D8",
 							"iid": "687e4731-4832-c3f1-1f49-ebcf0a24bb40",
 							"width": 16,
 							"height": 16,
 							"defUid": 11,
 							"px": [128,320],
-							"fieldInstances": [
-								{
-									"__identifier": "hidden",
-									"__type": "Bool",
-									"__value": false,
-									"__tile": null,
-									"defUid": 20,
-									"realEditorValues": [
-										{
-											"id": "V_Bool",
-											"params": [false]
-										}
-									]
-								}
-							],
+							"fieldInstances": [{ "__identifier": "hidden", "__type": "Bool", "__value": false, "__tile": null, "defUid": 20, "realEditorValues": [{
+								"id": "V_Bool",
+								"params": [ false ]
+							}] }],
 							"__worldX": 128,
 							"__worldY": 320
 						},
@@ -2674,34 +2479,17 @@
 							"__grid": [9,20],
 							"__pivot": [0,0],
 							"__tags": [],
-							"__tile": {
-								"tilesetUid": 1,
-								"x": 112,
-								"y": 48,
-								"w": 16,
-								"h": 16
-							},
+							"__tile": { "tilesetUid": 1, "x": 112, "y": 48, "w": 16, "h": 16 },
 							"__smartColor": "#C8D0D8",
 							"iid": "f68452dd-63c3-46c9-8c08-bff7cc683b87",
 							"width": 16,
 							"height": 16,
 							"defUid": 11,
 							"px": [144,320],
-							"fieldInstances": [
-								{
-									"__identifier": "hidden",
-									"__type": "Bool",
-									"__value": false,
-									"__tile": null,
-									"defUid": 20,
-									"realEditorValues": [
-										{
-											"id": "V_Bool",
-											"params": [false]
-										}
-									]
-								}
-							],
+							"fieldInstances": [{ "__identifier": "hidden", "__type": "Bool", "__value": false, "__tile": null, "defUid": 20, "realEditorValues": [{
+								"id": "V_Bool",
+								"params": [ false ]
+							}] }],
 							"__worldX": 144,
 							"__worldY": 320
 						},
@@ -2710,34 +2498,17 @@
 							"__grid": [10,20],
 							"__pivot": [0,0],
 							"__tags": [],
-							"__tile": {
-								"tilesetUid": 1,
-								"x": 112,
-								"y": 48,
-								"w": 16,
-								"h": 16
-							},
+							"__tile": { "tilesetUid": 1, "x": 112, "y": 48, "w": 16, "h": 16 },
 							"__smartColor": "#C8D0D8",
 							"iid": "220beca9-b22b-54ec-b8dd-7de29bd28bc7",
 							"width": 16,
 							"height": 16,
 							"defUid": 11,
 							"px": [160,320],
-							"fieldInstances": [
-								{
-									"__identifier": "hidden",
-									"__type": "Bool",
-									"__value": false,
-									"__tile": null,
-									"defUid": 20,
-									"realEditorValues": [
-										{
-											"id": "V_Bool",
-											"params": [false]
-										}
-									]
-								}
-							],
+							"fieldInstances": [{ "__identifier": "hidden", "__type": "Bool", "__value": false, "__tile": null, "defUid": 20, "realEditorValues": [{
+								"id": "V_Bool",
+								"params": [ false ]
+							}] }],
 							"__worldX": 160,
 							"__worldY": 320
 						},
@@ -2746,34 +2517,17 @@
 							"__grid": [11,20],
 							"__pivot": [0,0],
 							"__tags": [],
-							"__tile": {
-								"tilesetUid": 1,
-								"x": 112,
-								"y": 48,
-								"w": 16,
-								"h": 16
-							},
+							"__tile": { "tilesetUid": 1, "x": 112, "y": 48, "w": 16, "h": 16 },
 							"__smartColor": "#C8D0D8",
 							"iid": "9e9db1df-2417-357c-ffbb-006fe011f1c8",
 							"width": 16,
 							"height": 16,
 							"defUid": 11,
 							"px": [176,320],
-							"fieldInstances": [
-								{
-									"__identifier": "hidden",
-									"__type": "Bool",
-									"__value": false,
-									"__tile": null,
-									"defUid": 20,
-									"realEditorValues": [
-										{
-											"id": "V_Bool",
-											"params": [false]
-										}
-									]
-								}
-							],
+							"fieldInstances": [{ "__identifier": "hidden", "__type": "Bool", "__value": false, "__tile": null, "defUid": 20, "realEditorValues": [{
+								"id": "V_Bool",
+								"params": [ false ]
+							}] }],
 							"__worldX": 176,
 							"__worldY": 320
 						},
@@ -2782,34 +2536,17 @@
 							"__grid": [11,18],
 							"__pivot": [0,0],
 							"__tags": [],
-							"__tile": {
-								"tilesetUid": 1,
-								"x": 112,
-								"y": 48,
-								"w": 16,
-								"h": 16
-							},
+							"__tile": { "tilesetUid": 1, "x": 112, "y": 48, "w": 16, "h": 16 },
 							"__smartColor": "#C8D0D8",
 							"iid": "d5be5b6f-0f6a-d5a4-f9b6-52a7442700b4",
 							"width": 16,
 							"height": 16,
 							"defUid": 11,
 							"px": [176,288],
-							"fieldInstances": [
-								{
-									"__identifier": "hidden",
-									"__type": "Bool",
-									"__value": true,
-									"__tile": null,
-									"defUid": 20,
-									"realEditorValues": [
-										{
-											"id": "V_Bool",
-											"params": [true]
-										}
-									]
-								}
-							],
+							"fieldInstances": [{ "__identifier": "hidden", "__type": "Bool", "__value": true, "__tile": null, "defUid": 20, "realEditorValues": [{
+								"id": "V_Bool",
+								"params": [ true ]
+							}] }],
 							"__worldX": 176,
 							"__worldY": 288
 						},
@@ -2818,34 +2555,17 @@
 							"__grid": [12,18],
 							"__pivot": [0,0],
 							"__tags": [],
-							"__tile": {
-								"tilesetUid": 1,
-								"x": 112,
-								"y": 48,
-								"w": 16,
-								"h": 16
-							},
+							"__tile": { "tilesetUid": 1, "x": 112, "y": 48, "w": 16, "h": 16 },
 							"__smartColor": "#C8D0D8",
 							"iid": "433a8ba1-1bcf-379f-d064-360e4477b08b",
 							"width": 16,
 							"height": 16,
 							"defUid": 11,
 							"px": [192,288],
-							"fieldInstances": [
-								{
-									"__identifier": "hidden",
-									"__type": "Bool",
-									"__value": true,
-									"__tile": null,
-									"defUid": 20,
-									"realEditorValues": [
-										{
-											"id": "V_Bool",
-											"params": [true]
-										}
-									]
-								}
-							],
+							"fieldInstances": [{ "__identifier": "hidden", "__type": "Bool", "__value": true, "__tile": null, "defUid": 20, "realEditorValues": [{
+								"id": "V_Bool",
+								"params": [ true ]
+							}] }],
 							"__worldX": 192,
 							"__worldY": 288
 						},
@@ -2854,34 +2574,17 @@
 							"__grid": [13,18],
 							"__pivot": [0,0],
 							"__tags": [],
-							"__tile": {
-								"tilesetUid": 1,
-								"x": 112,
-								"y": 48,
-								"w": 16,
-								"h": 16
-							},
+							"__tile": { "tilesetUid": 1, "x": 112, "y": 48, "w": 16, "h": 16 },
 							"__smartColor": "#C8D0D8",
 							"iid": "d089998b-31f8-b971-e945-582d1f99c4e8",
 							"width": 16,
 							"height": 16,
 							"defUid": 11,
 							"px": [208,288],
-							"fieldInstances": [
-								{
-									"__identifier": "hidden",
-									"__type": "Bool",
-									"__value": true,
-									"__tile": null,
-									"defUid": 20,
-									"realEditorValues": [
-										{
-											"id": "V_Bool",
-											"params": [true]
-										}
-									]
-								}
-							],
+							"fieldInstances": [{ "__identifier": "hidden", "__type": "Bool", "__value": true, "__tile": null, "defUid": 20, "realEditorValues": [{
+								"id": "V_Bool",
+								"params": [ true ]
+							}] }],
 							"__worldX": 208,
 							"__worldY": 288
 						},
@@ -2890,34 +2593,17 @@
 							"__grid": [14,18],
 							"__pivot": [0,0],
 							"__tags": [],
-							"__tile": {
-								"tilesetUid": 1,
-								"x": 112,
-								"y": 48,
-								"w": 16,
-								"h": 16
-							},
+							"__tile": { "tilesetUid": 1, "x": 112, "y": 48, "w": 16, "h": 16 },
 							"__smartColor": "#C8D0D8",
 							"iid": "090af34d-3a23-f0eb-25f3-6c8797722554",
 							"width": 16,
 							"height": 16,
 							"defUid": 11,
 							"px": [224,288],
-							"fieldInstances": [
-								{
-									"__identifier": "hidden",
-									"__type": "Bool",
-									"__value": true,
-									"__tile": null,
-									"defUid": 20,
-									"realEditorValues": [
-										{
-											"id": "V_Bool",
-											"params": [true]
-										}
-									]
-								}
-							],
+							"fieldInstances": [{ "__identifier": "hidden", "__type": "Bool", "__value": true, "__tile": null, "defUid": 20, "realEditorValues": [{
+								"id": "V_Bool",
+								"params": [ true ]
+							}] }],
 							"__worldX": 224,
 							"__worldY": 288
 						},
@@ -2926,34 +2612,17 @@
 							"__grid": [11,15],
 							"__pivot": [0,0],
 							"__tags": [],
-							"__tile": {
-								"tilesetUid": 1,
-								"x": 112,
-								"y": 48,
-								"w": 16,
-								"h": 16
-							},
+							"__tile": { "tilesetUid": 1, "x": 112, "y": 48, "w": 16, "h": 16 },
 							"__smartColor": "#C8D0D8",
 							"iid": "6b232c59-57e4-1f91-4afc-a434581b4652",
 							"width": 16,
 							"height": 16,
 							"defUid": 11,
 							"px": [176,240],
-							"fieldInstances": [
-								{
-									"__identifier": "hidden",
-									"__type": "Bool",
-									"__value": true,
-									"__tile": null,
-									"defUid": 20,
-									"realEditorValues": [
-										{
-											"id": "V_Bool",
-											"params": [true]
-										}
-									]
-								}
-							],
+							"fieldInstances": [{ "__identifier": "hidden", "__type": "Bool", "__value": true, "__tile": null, "defUid": 20, "realEditorValues": [{
+								"id": "V_Bool",
+								"params": [ true ]
+							}] }],
 							"__worldX": 176,
 							"__worldY": 240
 						},
@@ -2962,13 +2631,7 @@
 							"__grid": [17,15],
 							"__pivot": [0,0],
 							"__tags": [],
-							"__tile": {
-								"tilesetUid": 2,
-								"x": 48,
-								"y": 112,
-								"w": 16,
-								"h": 16
-							},
+							"__tile": { "tilesetUid": 2, "x": 48, "y": 112, "w": 16, "h": 16 },
 							"__smartColor": "#B98A5A",
 							"iid": "902bd8d0-4b04-bbc6-b5ff-fc10d05f84a8",
 							"width": 16,
@@ -2976,32 +2639,13 @@
 							"defUid": 16,
 							"px": [272,240],
 							"fieldInstances": [
-								{
-									"__identifier": "text",
-									"__type": "String",
-									"__value": "You cannot walk on water, but you can leap it. Two stones south is two thirds down: a 5th. From {2}, play {5}. Two stones north is a 5th up.",
-									"__tile": null,
-									"defUid": 28,
-									"realEditorValues": [
-										{
-											"id": "V_String",
-											"params": ["You cannot walk on water, but you can leap it. Two stones south is two thirds down: a 5th. From {2}, play {5}. Two stones north is a 5th up."]
-										}
+								{ "__identifier": "text", "__type": "String", "__value": "You cannot walk on water, but you can leap it. Two stones south is two thirds down: a 5th. From {2}, play {5}. Two stones north is a 5th up.", "__tile": null, "defUid": 28, "realEditorValues": [{
+									"id": "V_String",
+									"params": [
+										"You cannot walk on water, but you can leap it. Two stones south is two thirds down: a 5th. From {2}, play {5}. Two stones north is a 5th up."
 									]
-								},
-								{
-									"__identifier": "tile",
-									"__type": "Int",
-									"__value": 87,
-									"__tile": null,
-									"defUid": 29,
-									"realEditorValues": [
-										{
-											"id": "V_Int",
-											"params": [87]
-										}
-									]
-								}
+								}] },
+								{ "__identifier": "tile", "__type": "Int", "__value": 87, "__tile": null, "defUid": 29, "realEditorValues": [{ "id": "V_Int", "params": [87] }] }
 							],
 							"__worldX": 272,
 							"__worldY": 240
@@ -3011,34 +2655,17 @@
 							"__grid": [13,17],
 							"__pivot": [0,0],
 							"__tags": [],
-							"__tile": {
-								"tilesetUid": 1,
-								"x": 176,
-								"y": 96,
-								"w": 16,
-								"h": 16
-							},
+							"__tile": { "tilesetUid": 1, "x": 176, "y": 96, "w": 16, "h": 16 },
 							"__smartColor": "#B98A5A",
 							"iid": "9f2e444d-641f-41ca-f140-5e81ca207890",
 							"width": 16,
 							"height": 16,
 							"defUid": 15,
 							"px": [208,272],
-							"fieldInstances": [
-								{
-									"__identifier": "text",
-									"__type": "String",
-									"__value": "Mist below. The notes are hidden, but a leap south still lands a 5th down.",
-									"__tile": null,
-									"defUid": 27,
-									"realEditorValues": [
-										{
-											"id": "V_String",
-											"params": ["Mist below. The notes are hidden, but a leap south still lands a 5th down."]
-										}
-									]
-								}
-							],
+							"fieldInstances": [{ "__identifier": "text", "__type": "String", "__value": "Mist below. The notes are hidden, but a leap south still lands a 5th down.", "__tile": null, "defUid": 27, "realEditorValues": [{
+								"id": "V_String",
+								"params": ["Mist below. The notes are hidden, but a leap south still lands a 5th down."]
+							}] }],
 							"__worldX": 208,
 							"__worldY": 272
 						},
@@ -3047,34 +2674,17 @@
 							"__grid": [10,16],
 							"__pivot": [0,0],
 							"__tags": [],
-							"__tile": {
-								"tilesetUid": 1,
-								"x": 176,
-								"y": 96,
-								"w": 16,
-								"h": 16
-							},
+							"__tile": { "tilesetUid": 1, "x": 176, "y": 96, "w": 16, "h": 16 },
 							"__smartColor": "#B98A5A",
 							"iid": "e02362f3-64cc-23ce-145e-28078b4d6781",
 							"width": 16,
 							"height": 16,
 							"defUid": 15,
 							"px": [160,256],
-							"fieldInstances": [
-								{
-									"__identifier": "text",
-									"__type": "String",
-									"__value": "A way back: north a third, then a 5th up to the road.",
-									"__tile": null,
-									"defUid": 27,
-									"realEditorValues": [
-										{
-											"id": "V_String",
-											"params": ["A way back: north a third, then a 5th up to the road."]
-										}
-									]
-								}
-							],
+							"fieldInstances": [{ "__identifier": "text", "__type": "String", "__value": "A way back: north a third, then a 5th up to the road.", "__tile": null, "defUid": 27, "realEditorValues": [{
+								"id": "V_String",
+								"params": ["A way back: north a third, then a 5th up to the road."]
+							}] }],
 							"__worldX": 160,
 							"__worldY": 256
 						},
@@ -3083,13 +2693,7 @@
 							"__grid": [3,18],
 							"__pivot": [0,0],
 							"__tags": [],
-							"__tile": {
-								"tilesetUid": 2,
-								"x": 32,
-								"y": 128,
-								"w": 16,
-								"h": 16
-							},
+							"__tile": { "tilesetUid": 2, "x": 32, "y": 128, "w": 16, "h": 16 },
 							"__smartColor": "#B98A5A",
 							"iid": "c8a1e484-e6d4-8fec-4485-c2b370bc7027",
 							"width": 16,
@@ -3097,32 +2701,13 @@
 							"defUid": 16,
 							"px": [48,288],
 							"fieldInstances": [
-								{
-									"__identifier": "text",
-									"__type": "String",
-									"__value": "The long way round the pond ends here. Scale Run: up the scale and back down, nothing named.",
-									"__tile": null,
-									"defUid": 28,
-									"realEditorValues": [
-										{
-											"id": "V_String",
-											"params": ["The long way round the pond ends here. Scale Run: up the scale and back down, nothing named."]
-										}
+								{ "__identifier": "text", "__type": "String", "__value": "The long way round the pond ends here. Scale Run: up the scale and back down, nothing named.", "__tile": null, "defUid": 28, "realEditorValues": [{
+									"id": "V_String",
+									"params": [
+										"The long way round the pond ends here. Scale Run: up the scale and back down, nothing named."
 									]
-								},
-								{
-									"__identifier": "tile",
-									"__type": "Int",
-									"__value": 98,
-									"__tile": null,
-									"defUid": 29,
-									"realEditorValues": [
-										{
-											"id": "V_Int",
-											"params": [98]
-										}
-									]
-								}
+								}] },
+								{ "__identifier": "tile", "__type": "Int", "__value": 98, "__tile": null, "defUid": 29, "realEditorValues": [{ "id": "V_Int", "params": [98] }] }
 							],
 							"__worldX": 48,
 							"__worldY": 288
@@ -3572,30 +3157,35 @@
 					"visible": true,
 					"optionalRules": [],
 					"intGridCsv": [
-						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-						0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-						0,0,0,0,0,0,1,1,1,1,1,0,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-						0,0,0,0,0,0,1,1,1,1,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-						0,0,0,0,0,0,1,1,1,1,1,1,1,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-						0,0,0,0,0,0,0,1,1,1,1,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-						0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,0,0,0,0,0,
+						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,0,1,1,1,
+						1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,
+						1,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+						0,0,0,1,1,1,1,1,1,1,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+						0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+						0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,
+						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+						0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+						0,0,0,0
 					],
 					"autoLayerTiles": [],
 					"seed": 1008,
