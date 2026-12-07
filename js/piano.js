@@ -89,7 +89,7 @@ export class Piano {
 
   // Mark the keys the computer's A row plays, lo to hi.
   markRow(lo, hi) {
-    for (const [m, key] of this.keys) key.classList.toggle('row', m >= lo && m <= hi);
+    for (const [m, key] of this.keys) key.classList.toggle('in-row', m >= lo && m <= hi);
   }
 
   setDown(midi, on) {

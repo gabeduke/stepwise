@@ -177,8 +177,8 @@ body.drill-on #palette, body.drill-on #cmd, body.keys-on #ruler-wrap { display: 
 body:not(.keys-on) #btn-labels { display: none; }
 .key.middle::before { content: ""; position: absolute; left: 50%; bottom: 22px; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: #c9a24a; }
 .key.down { background: var(--accent); color: #1a1830; }
-.key.row::after { content: ""; position: absolute; left: 2px; right: 2px; bottom: -6px; height: 3px; border-radius: 2px; background: #9fdcff; opacity: 0.75; }
-@media (pointer: coarse) { .key.row::after { display: none; } }
+.key.in-row::after { content: ""; position: absolute; left: 2px; right: 2px; bottom: -6px; height: 3px; border-radius: 2px; background: #9fdcff; opacity: 0.75; }
+@media (pointer: coarse) { .key.in-row::after { display: none; } }
 .key.hint { box-shadow: inset 0 0 0 3px var(--accent), 0 0 16px var(--accent); animation: hint 0.9s ease-in-out infinite alternate; }
 .key.hit { animation: hit 0.6s ease-out; }
 .key.miss { animation: miss 0.6s ease-out; }
