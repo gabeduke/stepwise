@@ -77,8 +77,8 @@ test('notes follow from position: east a step up, north a third up', () => {
   assert.equal(at(g, start.cx - 1, start.cy).name, 'F♯');
 });
 
-test('playing a neighbour steps onto it, in any octave; anything else stays put', () => {
-  const w = new World(C());
+test('playing a neighbour steps onto it, in any octave while only steps are known; anything else stays put', () => {
+  const w = new World(C(), { moves: new Set(['step']) });
   const home = w.at;
   assert.deepEqual(w.noteOn(61).map((e) => e.type), ['bump']);
   assert.deepEqual(w.noteOn(48).map((e) => e.type), ['ring']);
@@ -304,13 +304,19 @@ test('north is up the keyboard and south is down: a 3rd must go the way the map 
   assert.equal(w.here.start, true);
 });
 
-test('a step goes in any octave, and the hand follows it', () => {
-  const w = new World(C());
+test('a step goes in any octave until the 3rd is learned, and then keeps to the keyboard too', () => {
+  const moves = new Set(['step']);
+  const w = new World(C(), { moves });
   w.noteOn(60);
   assert.equal(w.noteOn(74)[0].type, 'step'); // D, an octave and a step up
   assert.equal(w.hand, 74);
   assert.equal(w.noteOn(48)[0].type, 'step'); // C, back down two octaves
   assert.equal(w.hand, 48);
+  moves.add('3rd');
+  const [wrong] = w.noteOn(62); // D an octave up is not east of C3
+  assert.deepEqual([wrong.type, wrong.want, wrong.up], ['wrong-way', 50, true]);
+  assert.equal(w.noteOn(50)[0].type, 'step');
+  assert.equal(w.noteOn(36 + 12)[0].type, 'step', 'west, a step down');
 });
 
 test('out of keys: the note you stand on, in another octave, moves the hand and not you', () => {

@@ -55,13 +55,15 @@ const latched = new Set(); // notes tapped on in a chord game
 const KEY_ROW_BASE = { KeyA: 60, KeyW: 61, KeyS: 62, KeyE: 63, KeyD: 64, KeyF: 65, KeyT: 66, KeyG: 67, KeyY: 68, KeyH: 69, KeyU: 70, KeyJ: 71, KeyK: 72 };
 let rowShift = 0;
 const KEY_ROW = new Proxy(KEY_ROW_BASE, { get: (t, code) => (t[code] === undefined ? undefined : t[code] + rowShift) });
+const markRow = () => piano.markRow(60 + rowShift, 72 + rowShift);
 function shiftRow(by) {
   const next = Math.max(-12, Math.min(12, rowShift + by));
   if (next === rowShift) return;
   for (const m of [...held]) noteOff(m); // let go of anything held under the old octave
   rowShift = next;
+  markRow();
   if (labelKind === 'laptop') labelPiano();
-  say(`The <kbd>A</kbd> row now starts at ${['C3', 'C4', 'C5'][rowShift / 12 + 1]}. <kbd>z</kbd> and <kbd>x</kbd> move it.`);
+  say(`The <kbd>A</kbd> row now plays ${['C3 to C4', 'C4 to C5', 'C5 to C6'][rowShift / 12 + 1]}, marked under the piano. <kbd>z</kbd> and <kbd>x</kbd> move it.`);
 }
 const piano = new Piano($('piano'), {
   onDown: tapDown,
@@ -583,6 +585,22 @@ const placeTitle = (p) => {
   return area ? AREA_TITLES[area] ?? area : 'The Village';
 };
 
+// Which gates games won elsewhere have opened, and which way they lie.
+function gatesOpened(events) {
+  const w = village.world;
+  const where = (g) => {
+    const dx = g.cx - w.here.cx;
+    const dy = g.cy - w.here.cy;
+    const dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'east' : 'west') : dy > 0 ? 'south' : 'north';
+    const far = Math.abs(dx) + Math.abs(dy);
+    return `the ★ ${g.needs} gate ${far <= 3 ? 'just ' : ''}${dir} of here`;
+  };
+  const gates = events.map((e) => w.map.nodes.get(e.gate)).filter(Boolean);
+  const list = gates.map(where);
+  const text = list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0];
+  return `${text[0].toUpperCase()}${text.slice(1)} ${gates.length > 1 ? 'have' : 'has'} opened.`;
+}
+
 // Walking off one place's road into the next.
 function arrive(to) {
   showWorld(to);
@@ -616,14 +634,15 @@ function showWorld(to = place ?? homePlace()) {
   saveWhere({ mode: 'world', key: to });
   const opened = village.open(to);
   worldMoved();
-  if (opened.length) say(opened.length > 1 ? 'Gates have opened.' : 'A gate has opened.', 'good');
+  if (opened.length) say(gatesOpened(opened), 'good');
 }
 
 // The Remember panel lists only the moves learned so far.
 function worldTips() {
   const moves = village.moves;
   const tips = ['Play a stone\'s note to step onto it.', 'East: one step up the scale. West: one step down.'];
-  if (moves.has('3rd')) tips.push('North: a third up the keyboard. South: a third down.', 'Out of keys? Play the note you stand on in another octave.');
+  if (moves.has('3rd')) tips.push('North: a third up the keyboard. South: a third down. Every move keeps to the keyboard.');
+  if (progress.resetSeen) tips.push('Out of keys? Play the note you stand on in another octave.');
   if (moves.has('5th')) tips.push('Two north, over water: a 5th up. Two south: a 5th down.');
   if (Object.keys(progress.stars).some((id) => id.endsWith(':chord'))) tips.push('Hold a chord to open a chord gate.');
   $('tips').innerHTML = tips.map((t) => `<li>${t}</li>`).join('');
@@ -633,7 +652,7 @@ function worldTips() {
 // and a word on anything that needs one.
 const DIR_WORD = { n: 'North', s: 'South', e: 'East', w: 'West' };
 const MOVE_LEARNED = {
-  '3rd': 'You can move by 3rds now: <b>north is a 3rd up</b>, south a 3rd down. Up and down the keyboard, the way the map goes.',
+  '3rd': 'You can move by 3rds now: <b>north is a 3rd up</b>, south a 3rd down. From here on every move keeps to the keyboard: east and north go up, west and south go down.',
   '5th': 'You can leap now: <b>two stones north is a 5th up</b>, two south a 5th down, over water or a gap.',
 };
 const keyName = (midi) => `${nameIn(midi)}${Math.floor(midi / 12) - 1}`;
@@ -654,10 +673,22 @@ function worldMoved(events = []) {
   $('lvl-concept').textContent = `Standing on ${s.at.note}${s.hand != null ? ` (${keyName(s.hand)})` : ''} · ${s.wins} of 5 games won`;
   for (const e of events) {
     if (e.type === 'wrong-way') {
-      const move = e.move === '5th' ? 'a 5th' : 'a 3rd';
-      say(`${DIR_WORD[e.dir]} is ${move} <b>${e.up ? 'up' : 'down'}</b> the keyboard: play the ${nameIn(e.want)} ${e.up ? 'above' : 'below'}, <b>${keyName(e.want)}</b>.${off.length ? ' Out of keys? Play the note you stand on in another octave first.' : ''}`, 'bad');
+      const move = { step: 'a step', '3rd': 'a 3rd', '5th': 'a 5th' }[e.move];
+      const head = `${DIR_WORD[e.dir]} is ${move} <b>${e.up ? 'up' : 'down'}</b> the keyboard`;
+      if (e.want >= piano.low && e.want <= piano.high) {
+        say(`${head}: play the ${nameIn(e.want)} ${e.up ? 'above' : 'below'}, <b>${keyName(e.want)}</b>.`, 'bad');
+      } else {
+        // The key it takes is off the keys: say which key moves the hand first.
+        const to = s.hand + (e.want < piano.low ? 12 : -12);
+        say(`${head}, and that ${nameIn(e.want)} is off the keys. Move your hand first: play <b>${keyName(to)}</b>, the note you stand on, an octave ${to > s.hand ? 'up' : 'down'}.`, 'bad');
+      }
     } else if (e.type === 'reset') {
       say(`Your hand moves to ${keyName(e.midi)}. You stay where you are.`);
+      if (!progress.resetSeen) {
+        progress.resetSeen = true;
+        saveProgress();
+        worldTips();
+      }
     } else if (e.type === 'unlearned') {
       say(e.move === '5th' ? 'That stone is a leap away, and you have not learned to leap yet.' : 'You have not learned that move yet.', 'bad');
     } else if (e.type === 'learn') {
@@ -842,6 +873,9 @@ function applyDrill(events) {
     } else if (e.type === 'win') {
       revealed = award(activity.id, e.stars);
       playing = false;
+      // The last question is answered: nothing is asked behind the results.
+      $('prompt-big').textContent = '✓';
+      $('prompt-sub').textContent = `${drill.total} of ${drill.total}.`;
       setTimeout(() => synth.win(homeNote(region.tonic)), 380);
       winTimer = setTimeout(() => showRegionWin(e), 1300);
     }
@@ -1350,6 +1384,7 @@ game = new Game(level);
 view.setLevel(level, game);
 chrome();
 buildHud();
+markRow();
 registerServiceWorker();
 installButton($('btn-install'));
 showTitle();

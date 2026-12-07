@@ -421,13 +421,18 @@ export class Overworld {
       if (!inView(n.cx, n.cy) || fogAt(n) > 0.3) continue;
       if (n.kind === 'door') {
         const info = this.doorInfo(n);
-        if (info) this._pill(info.won ? `${info.title} ★` : info.title, n.cx, n.cy - 3, { scale: 0.62, bg: 'rgba(24,36,30,0.86)', fg: info.won ? '#ffd86b' : '#fffdf6' });
+        // Just above the door's stone, so it is plain which stone opens the game.
+        if (info) this._pill(info.won ? `${info.title} ★` : `▾ ${info.title}`, n.cx, n.cy, { scale: 0.62, bg: 'rgba(24,36,30,0.86)', fg: info.won ? '#ffd86b' : '#fffdf6', oy: -T * 0.95 });
       }
       if (n.kind === 'gate' && !world.isOpen(n)) {
         const text = n.opens === 'chord' ? n.numeral : `★ ${n.needs}`;
         this._pill(text, n.cx, n.cy, { scale: 0.8, bg: '#b3402e', fg: '#fff', oy: -T * 0.62 });
       }
-      if (n.kind === 'exit') this._pill(`to ${n.to}`, n.cx, n.cy, { scale: 0.6, bg: 'rgba(24,36,30,0.86)', fg: '#9fdcff', oy: -T * 0.7 });
+      // On the exit stone itself; below it while its note is shown as a way on.
+      if (n.kind === 'exit') {
+        const next = world.options().some((o) => o.node.id === n.id) && !this.hops.length;
+        this._pill(`to ${n.to.split(':')[0]}`, n.cx, n.cy, { scale: 0.6, bg: 'rgba(24,36,30,0.86)', fg: '#9fdcff', oy: next ? T * 0.72 : 0 });
+      }
     }
 
     // The ways on from here, each named by the note that takes you there.
@@ -480,7 +485,8 @@ export class Overworld {
     const idle = this.hops.length ? 0 : Math.round(Math.sin(ms / 380) * 0.5 + 0.5) * -this.S;
     this._tile(this.dungeon, PLAYER_TILE, this.pos.x, this.pos.y, { ox, oy: oy + idle - lift * T - T * 0.12, flip: this.face < 0, sx: 1 + squash, sy: 1 - squash });
     const emote = this.fx.findLast((f) => f.kind === 'emote');
-    if (emote) this._pill(emote.text, this.pos.x, this.pos.y, { scale: 0.8, oy: -T * (0.95 + ((ms - emote.t0) / emote.dur) * 0.2), bg: '#1d2a24', fg: '#fff' });
+    // Up and to the right, on a diagonal, where no way on is ever named.
+    if (emote) this._pill(emote.text, this.pos.x + 0.95, this.pos.y, { scale: 0.75, oy: -T * (0.9 + ((ms - emote.t0) / emote.dur) * 0.15), bg: '#1d2a24', fg: '#fff' });
 
     // Whoever is speaking.
     if (!this.hops.length) {

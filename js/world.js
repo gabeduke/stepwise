@@ -14,8 +14,9 @@
 //
 // Real keys: you stand on the key you last played. A move is the interval
 // from it, so north is up the keyboard and south is down. REAL says which
-// moves ask for the exact key: a step may be played in any octave (the hand
-// follows it), a 3rd or a 5th must go the way the map goes. Out of keys?
+// moves ask for the exact key: until the 3rd is learned a step may be played
+// in any octave (the hand follows it); after that every move goes the way the
+// map goes. Out of keys?
 // Play the note you stand on in another octave: that moves your hand, not
 // you. Until a first note is played the hand is free, and any octave will do.
 //
@@ -45,10 +46,11 @@ const cell = (x, y) => `${x},${y}`;
 // The moves the village knows, as js/progression.js names them (move:step …): a step
 // is east or west, a third north or south, a 5th the leap.
 export const WORLD_MOVES = ['step', '3rd', '5th'];
-// Which moves must be played on the real key, in the map's direction. A step
-// stays any-octave for now: a 7th up is a step down in another octave, so
-// steps go strict when the 7th joins the map (see js/progression.js).
-export const REAL = { step: false, '3rd': true, '5th': true };
+// Which moves must be played on the real key, in the map's direction. Steps
+// are taught first in any octave; once the 3rd has taught that direction
+// matters, steps keep to it too ('after:3rd'). That also keeps a 7th up (a
+// step down in another octave) from ever being read as a step.
+export const REAL = { step: 'after:3rd', '3rd': true, '5th': true };
 const SPAN = { step: 1, '3rd': 2, '5th': 4 }; // scale steps per move
 
 // level: one level from ldtk.js. scale: the key's seven notes, [{ pc, name }].
@@ -240,6 +242,12 @@ export class World {
     return node.kind !== 'gate' || this.open.has(node.id);
   }
 
+  // Does this move ask for the real key, given what has been learned?
+  isReal(move) {
+    const r = this.real[move];
+    return typeof r === 'string' && r.startsWith('after:') ? this.moves.has(r.slice(6)) : !!r;
+  }
+
   // Free the hand: the next note anchors it again, in any octave. For coming
   // back into the village from somewhere the hand has been elsewhere.
   release() {
@@ -257,7 +265,7 @@ export class World {
         return {
           dir, leap: !!leap, move, semis, node,
           midi: this.hand == null ? null : this.hand + semis,
-          real: !!this.real[move],
+          real: this.isReal(move),
           shut: !this.isOpen(node),
           known: !node.hidden || this.visited.has(id),
         };

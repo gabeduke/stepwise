@@ -87,6 +87,11 @@ export class Piano {
     return [...this.keys].filter(([m]) => midis.includes(m) || pcs.includes(((m % 12) + 12) % 12)).map(([, k]) => k);
   }
 
+  // Mark the keys the computer's A row plays, lo to hi.
+  markRow(lo, hi) {
+    for (const [m, key] of this.keys) key.classList.toggle('row', m >= lo && m <= hi);
+  }
+
   setDown(midi, on) {
     this.keys.get(midi)?.classList.toggle('down', on);
   }

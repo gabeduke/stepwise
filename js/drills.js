@@ -36,7 +36,17 @@ export class Drill {
     this.wrong = null; // chord: a wrong grip waiting to see if the hand settles on it
     if (kind === 'find' || kind === 'ear') {
       this.targets = [];
-      for (let i = 0; i < rounds; i++) this.targets.push(this._fresh(this.targets[i - 1]));
+      // Find the Note asks for every note of the key once, in a shuffled
+      // order, before any comes round again.
+      if (kind === 'find') {
+        const all = [...scale];
+        for (let i = all.length - 1; i > 0; i--) {
+          const j = Math.floor(this.rng() * (i + 1));
+          [all[i], all[j]] = [all[j], all[i]];
+        }
+        this.targets.push(...all.slice(0, rounds));
+      }
+      for (let i = this.targets.length; i < rounds; i++) this.targets.push(this._fresh(this.targets[i - 1]));
     } else if (kind === 'run') {
       const up = [0, 2, 4, 5, 7, 9, 11, 12];
       this.targets = [...up, ...up.slice(0, -1).reverse()];

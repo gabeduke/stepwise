@@ -311,3 +311,13 @@ test('a snapshot that does not fit is refused and changes nothing', () => {
   assert.equal(d.restore({ index: 1, asks: before.asks.map(() => 1) }), false, 'C♯ is not in C major');
   assert.deepEqual(d.snapshot(), before);
 });
+
+test('find: every note of the key is asked for once before any comes round again', () => {
+  for (const seed of [1, 2, 3, 4, 5]) {
+    const d = drillOf('C:find', seed);
+    const first = d.targets.slice(0, 7).map((t) => t.name);
+    assert.deepEqual([...first].sort(), ['A', 'B', 'C', 'D', 'E', 'F', 'G'], `seed ${seed}`);
+    assert.equal(d.total, 8);
+    assert.notEqual(d.targets[7].name, d.targets[6].name);
+  }
+});
