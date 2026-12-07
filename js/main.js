@@ -845,7 +845,8 @@ function applyDrill(events) {
     const notes = e.midis ?? (e.midi !== undefined ? [e.midi] : []);
     if (e.type === 'hit') {
       for (const m of notes) piano.flash(m, 'hit');
-      say('');
+      // Right note, another octave: it counts, and the next key along is named.
+      say(e.jump != null ? `Right note, but the scale goes along the keyboard: <b>${keyName(e.jump)}</b> was the next key ${e.index <= 7 ? 'up' : 'down'}.` : '');
       for (const m of latched) piano.setDown(m, held.has(m));
       latched.clear();
     } else if (e.type === 'miss') {

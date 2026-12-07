@@ -34,6 +34,7 @@ export class Drill {
     this.won = false;
     this.settling = false; // chord: three or more notes are down and already judged
     this.wrong = null; // chord: a wrong grip waiting to see if the hand settles on it
+    this.last = null; // run: the key last played right, to see if the next goes along
     if (kind === 'find' || kind === 'ear') {
       this.targets = [];
       // Find the Note asks for every note of the key once, in a shuffled
@@ -100,7 +101,19 @@ export class Drill {
     if (this.won || this.spec.kind === 'chord') return [];
     const { kind, tonic } = this.spec;
     const want = kind === 'run' ? mod12(tonic + this.targets[this.index]) : this.targets[this.index].pc;
-    return mod12(midi) === want ? this.hit({ midi }) : this.miss({ midi });
+    if (mod12(midi) !== want) {
+      this.last = null;
+      return this.miss({ midi });
+    }
+    // A run counts the right note in any octave, but says so when it jumped
+    // instead of going to the next key along: `jump` is the key it meant.
+    let jump = null;
+    if (kind === 'run' && this.last != null && this.index > 0) {
+      const meant = this.last + this.targets[this.index] - this.targets[this.index - 1];
+      if (midi !== meant) jump = meant;
+    }
+    this.last = midi;
+    return this.hit(jump == null ? { midi } : { midi, jump });
   }
 
   // chord drills: call with every note now held, each time that changes.

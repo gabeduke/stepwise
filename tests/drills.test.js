@@ -321,3 +321,14 @@ test('find: every note of the key is asked for once before any comes round again
     assert.notEqual(d.targets[7].name, d.targets[6].name);
   }
 });
+
+test('run: a note in another octave counts, but says which key goes along the keyboard', () => {
+  const d = drillOf('C:run');
+  assert.deepEqual(types(d.noteOn(60)), ['hit', 'prompt']);
+  const [along] = d.noteOn(62);
+  assert.equal(along.jump, undefined);
+  const [jumped] = d.noteOn(76); // E5, not the E4 just above D4
+  assert.equal(jumped.type, 'hit');
+  assert.equal(jumped.jump, 64);
+  assert.equal(d.noteOn(77)[0].jump, undefined, 'and from E5 the F above it goes along');
+});
