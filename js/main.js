@@ -11,7 +11,7 @@ import { REGIONS, activityById, isCleared, isOpen, regionById, regionByPc } from
 import { Village } from './village.js';
 import { keyOfPlace } from './ldtk.js';
 import { SPELLS } from './progression.js';
-import { MidiNotes, listensTo } from './midi.js';
+import { MidiControls, MidiNotes, listensTo } from './midi.js';
 import { Metronome, Recorder, songOf, songText, takeLength } from './tune.js';
 import { Pond } from './pond.js';
 import { installButton, keepSaves, registerServiceWorker } from './pwa.js';
@@ -203,8 +203,7 @@ function toggleRecord() {
   stopReplay();
   synth.unlock();
   rec = new Recorder();
-  const w = village.world;
-  recInfo = { place, key: village.key, from: w?.at ?? null, bpm: metro ? bpm : null, beat0: null };
+  recInfo = { ...village.recordFrom(), bpm: metro ? bpm : null, beat0: null };
   if (metro) {
     // Start on the next bar after this one, so there is a bar to count in.
     const t = metro.nextBar(synth.now() + 60 / bpm);
@@ -244,7 +243,9 @@ function toggleReplay() {
   replayTick();
   replay.timer = setInterval(replayTick, 100);
   tuneButtons();
-  say('Playing back your last tune.');
+  // The ghost of you walks it, if it was played here.
+  const walks = village.ghost(take, performance.now() + 150);
+  say(walks ? 'Playing back your last tune: your ghost walks it.' : `Playing back your last tune, played in ${placeTitle(take.place ?? take.key)}.`);
 }
 
 // Schedule the notes due in the next half second: a long take never asks the
@@ -270,6 +271,7 @@ function stopReplay() {
   clearInterval(replay.timer);
   replay.timers.forEach(clearTimeout);
   for (const m of replay.lit) piano.setDown(m, held.has(m));
+  village.stopGhost();
   replay = null;
   tuneButtons();
 }
@@ -651,7 +653,7 @@ function showHelp() {
     <p>Past the Meadow the stones you can step to are not named: only the note you stand on is. Work out the next one from it, by the rule above. <kbd>r</kbd> plays the note you stand on, and <kbd>v</kbd> (the Notes button) names the ways on again, or hides them, wherever you are.</p>
     <p><b>In a key's games</b> you play notes: on a MIDI keyboard, on the piano on screen, or on the <kbd>A</kbd> row (<kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> are the white keys from middle C, <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> the black; <kbd>z</kbd> and <kbd>x</kbd> move the row an octave down or up). <kbd>r</kbd> hears the clue again, <kbd>n</kbd> switches the piano's labels between note names and laptop keys, <kbd>Esc</kbd> opens the map.</p>
     <p>A MIDI keyboard also drives the map and the cards: play the note shown beside a choice, or any note to press the main button.</p>
-    <p><b>Your own tunes.</b> In the village <kbd>c</kbd> records what you play and <kbd>p</kbd> plays it back. <kbd>m</kbd> starts a metronome (<kbd>[</kbd> <kbd>]</kbd> slower or faster): a recording made to it starts on the high click, and is written out as a song too, in numbers of the scale.</p>
+    <p><b>Your own tunes.</b> In the village <kbd>c</kbd> records what you play and <kbd>p</kbd> plays it back, with your ghost walking it. From a MIDI keyboard: its transport buttons (record, play, stop), its first three pads (record, play, metronome), or the mod wheel pushed up to start or stop recording. <kbd>m</kbd> starts a metronome (<kbd>[</kbd> <kbd>]</kbd> slower or faster): a recording made to it starts on the high click, and is written out as a song too, in numbers of the scale.</p>
     <p><b>On a spire</b> each stone is one semitone and you move by interval, named the way musicians name it. Playing a note leaps to it.</p>
     <table>
       <tr><td><kbd>2</kbd> <kbd>3</kbd> <kbd>6</kbd> <kbd>7</kbd></td><td>major 2nd, 3rd, 6th, 7th</td></tr>
@@ -858,7 +860,7 @@ function worldTips() {
   if (moves.has('5th')) tips.push('Two north, over water: a 5th up. Two south: a 5th down.');
   if (!village.namesShown()) tips.push('Only the note you stand on is named. <kbd>r</kbd> plays it; <kbd>v</kbd> names the rest.');
   if (Object.keys(progress.stars).some((id) => id.endsWith(':chord'))) tips.push('Hold a chord to open a chord gate.');
-  tips.push('<kbd>c</kbd> records what you play, <kbd>p</kbd> plays it back. <kbd>m</kbd> is a metronome; <kbd>[</kbd> <kbd>]</kbd> set its speed.');
+  tips.push('<kbd>c</kbd> records what you play, <kbd>p</kbd> plays it back and your ghost walks it. <kbd>m</kbd> is a metronome; <kbd>[</kbd> <kbd>]</kbd> set its speed. On a MIDI keyboard: the transport buttons, the first three pads, or the mod wheel up to record.');
   if (takes[0]?.song) tips.push(`Your last tune, as a song: <code>${takes[0].song}</code>`);
   $('tips').innerHTML = tips.map((t) => `<li>${t}</li>`).join('');
 }
@@ -1370,8 +1372,9 @@ async function connectMidi(quiet = false) {
     const hook = () => {
       let n = 0;
       for (const input of access.inputs.values()) {
+        // A DAW control port is heard for its transport buttons only.
         if (!listensTo(input)) {
-          input.onmidimessage = null;
+          input.onmidimessage = onMidiControl;
           continue;
         }
         n++;
@@ -1389,8 +1392,25 @@ async function connectMidi(quiet = false) {
 }
 
 const midiNotes = new MidiNotes();
+const midiControls = new MidiControls();
+
+// A transport button, a pad or the mod wheel (js/midi.js): in the village,
+// record, play back, stop, or the metronome.
+function onMidiControl(m) {
+  const act = midiControls.read(m.data, m.target?.name, performance.now());
+  if (!act || mode !== 'world' || !playing) return !!act;
+  if (act === 'record') toggleRecord();
+  if (act === 'play') toggleReplay();
+  if (act === 'beat') toggleBeat();
+  if (act === 'stop') {
+    if (rec) stopRecording();
+    stopReplay();
+  }
+  return true;
+}
 
 function onMidi(m) {
+  if (onMidiControl(m)) return;
   fromRow = false;
   const n = midiNotes.read(m.data, m.target?.name);
   if (!n) return;

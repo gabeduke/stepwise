@@ -37,6 +37,7 @@ export class Overworld {
     this.level = null;
     this.running = false;
     this.hops = [];
+    this.ghost = null; // a replay walking: { from, steps, t0 } (see walkGhost)
     this.fx = [];
     this.fading = new Map(); // gate id -> when it began to open
     this.doorInfo = () => null;
@@ -69,6 +70,7 @@ export class Overworld {
   setWorld(world, level) {
     this.world = world;
     this.level = level;
+    this.ghost = null;
     this.hops = [];
     this.fx = [];
     this.fading.clear();
@@ -308,6 +310,51 @@ export class Overworld {
     lines.forEach((l, i) => ctx.fillText(l, bx + pad, by + pad * 0.8 + i * size * 1.32));
   }
 
+  // Walk a ghost along a replayed take: steps from tune.js's retrace, `t0`
+  // the page time (ms) the take's start falls on.
+  walkGhost(trace, t0) {
+    const nodes = this.world.map.nodes;
+    this.ghost = {
+      from: nodes.get(trace.from),
+      steps: trace.steps.map((s) => ({ ...s, a: nodes.get(s.from), b: nodes.get(s.to) })),
+      t0,
+      face: 1,
+      landed: -1,
+    };
+  }
+
+  stopGhost() {
+    this.ghost = null;
+  }
+
+  // Where the ghost is at page time `ms`: hopping for the first moments of
+  // each step, as the player does.
+  _ghostAt(ms) {
+    const g = this.ghost;
+    const t = ms - g.t0;
+    let i = -1;
+    while (i + 1 < g.steps.length && g.steps[i + 1].at <= t) i++;
+    if (i < 0) return { x: g.from.cx, y: g.from.cy, lift: 0, face: g.face };
+    const s = g.steps[i];
+    const dur = s.leap ? 340 : 170;
+    const p = clamp((t - s.at) / dur, 0, 1);
+    const q = ease(p);
+    if (s.b.cx !== s.a.cx) g.face = s.b.cx > s.a.cx ? 1 : -1;
+    let landed = null;
+    if (p >= 1 && g.landed < i) {
+      g.landed = i;
+      landed = s.b;
+    }
+    const water = s.a.ground === 'water' && s.b.ground === 'water';
+    return {
+      x: s.a.cx + (s.b.cx - s.a.cx) * q,
+      y: s.a.cy + (s.b.cy - s.a.cy) * q,
+      lift: water ? 0 : Math.sin(Math.PI * p) * (s.leap ? 0.85 : 0.34),
+      face: g.face,
+      landed,
+    };
+  }
+
   frame(ms) {
     if (!this.world || !this.level) return;
     const dt = this.last ? Math.min(100, ms - this.last) : 16;
@@ -363,9 +410,13 @@ export class Overworld {
       }
       if (f.kind === 'land') squash = Math.sin(p * Math.PI) * f.amt;
     }
+    const ghost = this.ghost ? this._ghostAt(ms) : null;
+    // While a replay walks, the camera follows the ghost; the player's own
+    // steps bring it back.
+    const focus = ghost && !this.hops.length ? ghost : this.pos;
     const k = 1 - Math.exp(-dt / 140);
-    this.cam.x += (this.pos.x - this.cam.x) * k;
-    this.cam.y += (this.pos.y - this.cam.y) * k;
+    this.cam.x += (focus.x - this.cam.x) * k;
+    this.cam.y += (focus.y - this.cam.y) * k;
     const fk = Math.min(1, dt / 520);
     for (let i = 0; i < this.fog.length; i++) {
       const d = this.target[i] - this.fog[i];
@@ -490,6 +541,12 @@ export class Overworld {
         const s = this.S * 1.5;
         ctx.fillRect(Math.round(x + T / 2 + Math.cos(f.a) * r - s / 2), Math.round(y + T / 2 + Math.sin(f.a) * r - s / 2), s, s);
       }
+    }
+
+    // A replay's ghost: the player as they were, faint, walking the take.
+    if (ghost) {
+      this._tile(this.dungeon, PLAYER_TILE, ghost.x, ghost.y, { ox, oy: oy - ghost.lift * T - T * 0.12, flip: ghost.face < 0, alpha: 0.45 });
+      if (ghost.landed) this.fx.push({ kind: 'ring', x: ghost.x, y: ghost.y, hue: HUES[ghost.landed.degree], t0: ms, dur: 520 });
     }
 
     // The player: a shadow that shrinks as they leave the ground, or a boat

@@ -45,3 +45,69 @@ export class MidiNotes {
     return { on, note };
   }
 }
+
+// ---- controls -----------------------------------------------------------------
+//
+// What a MIDI keyboard can do besides play: start and stop a recording, play
+// it back, and turn the metronome on and off. Keyboards differ, so several
+// ways are heard, any of which works:
+//
+// - Transport buttons: MIDI Start/Continue (play) and Stop, MMC (play, stop,
+//   record), or a Mackie Control port's PLAY, STOP and REC.
+// - Pads: the first three of a bank are record, play and metronome. A
+//   channel-10 bank starts at note 36 (General MIDI, and most pad
+//   controllers); the SMK-37's stock pads, on channel 2, at 111.
+// - The mod wheel (or a touch strip sending CC 1): pushed up past halfway,
+//   record or stop.
+//
+// The same press often arrives on two ports at once, so an action repeated
+// within DOUBLE ms is heard once.
+
+const DOUBLE = 150;
+const PAD_ACTIONS = ['record', 'play', 'beat'];
+const PAD_BANKS = [
+  { name: /SMK-?37/i, channel: 1, first: 111 },
+  { name: /./, channel: DRUM_CHANNEL, first: 36 },
+];
+const MMC = { 1: 'stop', 2: 'play', 6: 'record', 7: 'record' };
+const MACKIE = { 93: 'stop', 94: 'play', 95: 'record' };
+
+export class MidiControls {
+  constructor() {
+    this.wheelUp = false;
+    this.last = { action: null, t: -Infinity };
+  }
+
+  // A message's bytes, its port and when (ms). Returns 'record', 'play',
+  // 'stop' or 'beat', or null.
+  read(data, inputName = '', t = 0) {
+    const action = this._action(data, inputName);
+    if (!action) return null;
+    if (action === this.last.action && t - this.last.t < DOUBLE) return null;
+    this.last = { action, t };
+    return action;
+  }
+
+  _action(data, inputName) {
+    const [status, a, b] = data;
+    if (status === 0xfa || status === 0xfb) return 'play';
+    if (status === 0xfc) return 'stop';
+    if (status === 0xf0) return data[1] === 0x7f && data[3] === 0x06 ? MMC[data[4]] ?? null : null;
+    const kind = status & 0xf0;
+    const channel = status & 0x0f;
+    if (kind === 0x90 && b > 0) {
+      if (CONTROL_PORT.test(inputName)) return MACKIE[a] ?? null;
+      const bank = PAD_BANKS.find((p) => p.name.test(inputName) && p.channel === channel);
+      return bank ? PAD_ACTIONS[a - bank.first] ?? null : null;
+    }
+    if (kind === 0xb0 && a === 1 && !CONTROL_PORT.test(inputName)) {
+      // Up past 100 once, then it must come back under 20 to count again.
+      if (!this.wheelUp && b >= 100) {
+        this.wheelUp = true;
+        return 'record';
+      }
+      if (b < 20) this.wheelUp = false;
+    }
+    return null;
+  }
+}

@@ -2,7 +2,7 @@
 // whether a song can be walked on the map.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Metronome, Recorder, parseSong, songOf, songText, takeLength, walk } from '../js/tune.js';
+import { Metronome, Recorder, parseSong, retrace, songOf, songText, takeLength, walk } from '../js/tune.js';
 import { buildMap } from '../js/world.js';
 import { regionById } from '../js/regions.js';
 
@@ -111,4 +111,27 @@ test('a take timed to the metronome becomes a song, rests and all', () => {
   assert.equal(songText(songOf(late, C, { bpm: 90, beat0: 0 })), '1 2 3 1');
   // Without a metronome it counts from the first note.
   assert.equal(songText(songOf({ notes: [{ midi: 64, at: 3000, dur: 400 }, { midi: 62, at: 3500, dur: 900 }] }, C, { bpm: 120 })), '3 2:2');
+});
+
+test('a take is walked again from where it began, on a copy of the world', () => {
+  const map = lane();
+  // Recorded standing on D (2,4) with the hand on 62, knowing steps and 3rds.
+  const d = map.byCell.get('2,4').id;
+  const take = {
+    snap: { at: d, visited: [map.start, d], open: [], done: [] },
+    hand: 62,
+    moves: ['step', '3rd'],
+    notes: [
+      { midi: 64, at: 0, dur: 300 }, // east to E
+      { midi: 64, at: 400, dur: 300 }, // E again: rings, stays
+      { midi: 62, at: 800, dur: 300 }, // west to D
+      { midi: 65, at: 1200, dur: 300 }, // north to F
+      { midi: 61, at: 1600, dur: 300 }, // nothing there
+    ],
+  };
+  const trace = retrace(map, take);
+  assert.equal(trace.from, d);
+  assert.deepEqual(trace.steps.map((s) => [s.at, map.nodes.get(s.to).name]), [[0, 'E'], [800, 'D'], [1200, 'F']]);
+  assert.equal(retrace(map, { ...take, snap: { at: 'elsewhere' } }), null, 'a take from another map');
+  assert.equal(retrace(map, { notes: [] }), null, 'a take from before takes kept where they began');
 });

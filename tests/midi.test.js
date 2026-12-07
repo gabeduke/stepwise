@@ -58,3 +58,47 @@ test('DAW control ports are not listened to', () => {
   assert.equal(listensTo({ name: SMK }), true);
   assert.equal(listensTo({ name: 'KeyStep 37 mk2' }), true);
 });
+
+test('transport buttons, MMC and a Mackie port start and stop', async () => {
+  const { MidiControls } = await import('../js/midi.js');
+  const c = new MidiControls();
+  assert.equal(c.read([0xfa], 'Keys', 0), 'play');
+  assert.equal(c.read([0xfc], 'Keys', 1000), 'stop');
+  assert.equal(c.read([0xf0, 0x7f, 0x7f, 0x06, 0x06, 0xf7], 'Keys', 2000), 'record');
+  assert.equal(c.read([0x90, 94, 127], 'SMK-37 Elite -MCP', 3000), 'play');
+  assert.equal(c.read([0x90, 60, 100], 'SMK-37 Elite -MCP', 4000), null);
+  assert.equal(c.read([0xf8], 'Keys', 5000), null, 'clock ticks are nothing');
+});
+
+test('the first three pads record, play and tick; a key is not a control', async () => {
+  const { MidiControls } = await import('../js/midi.js');
+  const c = new MidiControls();
+  assert.equal(c.read([0x99, 36, 90], 'MPK mini', 0), 'record');
+  assert.equal(c.read([0x99, 37, 90], 'MPK mini', 1000), 'play');
+  assert.equal(c.read([0x99, 38, 90], 'MPK mini', 2000), 'beat');
+  assert.equal(c.read([0x99, 40, 90], 'MPK mini', 3000), null);
+  assert.equal(c.read([0x91, 111, 90], SMK, 4000), 'record');
+  assert.equal(c.read([0x91, 111, 90], 'Some Keyboard', 5000), null, 'channel 2 pads only on the SMK-37');
+  assert.equal(c.read([0x90, 36, 90], 'MPK mini', 6000), null, 'a key on channel 1');
+});
+
+test('one press on two ports is heard once', async () => {
+  const { MidiControls } = await import('../js/midi.js');
+  const c = new MidiControls();
+  assert.equal(c.read([0x91, 111, 90], 'SMK-37 Elite -Private', 0), 'record');
+  assert.equal(c.read([0x91, 111, 90], 'SMK-37 Elite -Master', 3), null);
+  assert.equal(c.read([0x91, 111, 90], SMK, 800), 'record', 'pressed again later');
+});
+
+test('the mod wheel pushed up records, once until it comes back down', async () => {
+  const { MidiControls } = await import('../js/midi.js');
+  const c = new MidiControls();
+  const wheel = (v, t) => c.read([0xb0, 1, v], 'Keys', t);
+  assert.equal(wheel(60, 0), null);
+  assert.equal(wheel(110, 300), 'record');
+  assert.equal(wheel(127, 600), null);
+  assert.equal(wheel(50, 900), null);
+  assert.equal(wheel(120, 1200), null, 'not back under 20 yet');
+  assert.equal(wheel(5, 1500), null);
+  assert.equal(wheel(115, 1800), 'record');
+});

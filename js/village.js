@@ -4,6 +4,7 @@
 import { keyOfPlace, levelByPlace, parseProject } from './ldtk.js';
 import { World, WORLD_MOVES, buildMap, reach, validate } from './world.js';
 import { Overworld } from './overworld.js';
+import { retrace } from './tune.js';
 
 const FILE = 'world/stepwise.ldtk';
 
@@ -130,6 +131,26 @@ export class Village {
     this.synth.note(m, { dur: 1.1 });
     this.view.play([{ type: 'ring', midi: m }]);
     return m;
+  }
+
+  // Where a recording begins: enough to walk it again later.
+  recordFrom() {
+    const w = this.world;
+    return w ? { place: this.place, key: this.key, snap: w.snapshot(), hand: w.hand, moves: [...this.moves] } : {};
+  }
+
+  // Walk a ghost along a take recorded here, starting at page time `t0`.
+  // False if it was recorded somewhere else.
+  ghost(take, t0) {
+    if (!this.world || take.place !== this.place) return false;
+    const trace = retrace(this.world.map, take);
+    if (!trace) return false;
+    this.view.walkGhost(trace, t0);
+    return true;
+  }
+
+  stopGhost() {
+    this.view.stopGhost();
   }
 
   noteOn(midi) {

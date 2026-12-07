@@ -17,6 +17,8 @@
 //
 // Pure: times are passed in, so the tests can play.
 
+import { World, WORLD_MOVES } from './world.js';
+
 const mod = (n, m) => ((n % m) + m) % m;
 
 // Hears note-ons and note-offs and keeps them as a take.
@@ -57,6 +59,31 @@ export class Recorder {
     for (const m of [...this.down.keys()]) this.off(m, t);
     return { notes: this.notes.map((n) => ({ ...n })) };
   }
+}
+
+// Where a take walked: played again on a copy of the world as it was when
+// recording began (`take.snap`, `take.hand`, `take.moves`), so a replay can
+// walk a ghost along the same stones. Gives { from, steps: [{ at, from, to,
+// leap }] } with `at` in ms into the take, or null if the take was not
+// recorded on this map. The real world is not touched.
+export function retrace(map, take) {
+  const snap = take.snap;
+  if (!snap || !map.nodes.has(snap.at)) return null;
+  const w = new World(map, { saved: snap, moves: new Set(take.moves ?? WORLD_MOVES) });
+  w.hand = take.hand ?? null;
+  const events = take.notes
+    .flatMap((n) => [{ t: n.at, on: true, midi: n.midi }, { t: n.at + n.dur, on: false, midi: n.midi }])
+    .sort((a, b) => a.t - b.t || a.on - b.on);
+  const down = new Set();
+  const steps = [];
+  for (const e of events) {
+    if (e.on) {
+      down.add(e.midi);
+      for (const s of w.noteOn(e.midi)) if (s.type === 'step') steps.push({ at: e.t, from: s.from, to: s.to, leap: !!s.leap });
+    } else down.delete(e.midi);
+    w.held([...down], e.t);
+  }
+  return { from: snap.at, steps };
 }
 
 // How long a take lasts, in ms: to the end of its last note.
