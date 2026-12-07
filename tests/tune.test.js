@@ -2,7 +2,7 @@
 // whether a song can be walked on the map.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Metronome, Recorder, parseSong, retrace, songOf, songText, takeLength, walk } from '../js/tune.js';
+import { Metronome, Recorder, guessBpm, parseSong, retrace, songOf, songText, takeLength, walk } from '../js/tune.js';
 import { buildMap } from '../js/world.js';
 import { regionById } from '../js/regions.js';
 
@@ -134,4 +134,13 @@ test('a take is walked again from where it began, on a copy of the world', () =>
   assert.deepEqual(trace.steps.map((s) => [s.at, map.nodes.get(s.to).name]), [[0, 'E'], [800, 'D'], [1200, 'F']]);
   assert.equal(retrace(map, { ...take, snap: { at: 'elsewhere' } }), null, 'a take from another map');
   assert.equal(retrace(map, { notes: [] }), null, 'a take from before takes kept where they began');
+});
+
+test('without the metronome the beat is the commonest gap between notes', () => {
+  // Steady at 600 ms, one note held twice as long.
+  const at = [0, 600, 1200, 1800, 3000, 3600];
+  const take = { notes: at.map((t, i) => ({ midi: [65, 64, 65, 64, 62, 60][i], at: t, dur: i === 3 ? 1100 : 450 })) };
+  assert.equal(guessBpm(take), 100);
+  assert.equal(songText(songOf(take, C, { bpm: guessBpm(take) })), '4 3 4 3:2 2 1');
+  assert.equal(guessBpm({ notes: [{ midi: 60, at: 0, dur: 100 }] }), 90);
 });

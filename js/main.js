@@ -12,7 +12,7 @@ import { Village } from './village.js';
 import { keyOfPlace } from './ldtk.js';
 import { SPELLS } from './progression.js';
 import { MidiControls, MidiNotes, listensTo } from './midi.js';
-import { Metronome, Recorder, songOf, songText, takeLength } from './tune.js';
+import { Metronome, Recorder, guessBpm, songOf, songText, takeLength } from './tune.js';
 import { Pond } from './pond.js';
 import { installButton, keepSaves, registerServiceWorker } from './pwa.js';
 
@@ -221,7 +221,7 @@ function stopRecording() {
   tuneButtons();
   if (!take.notes.length) return say('Nothing was played, so nothing was kept.');
   const home = regionById(take.key);
-  const song = home ? songOf(take, home.scale, { bpm: take.bpm ?? bpm, beat0: take.beat0 }) : [];
+  const song = home ? songOf(take, home.scale, { bpm: take.bpm ?? guessBpm(take), beat0: take.beat0 }) : [];
   take.song = song.length ? songText(song) : null;
   takes = [take, ...takes].slice(0, TAKES_KEPT);
   try {

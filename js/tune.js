@@ -208,6 +208,15 @@ export function walk(song, map, startId, moves) {
   return { path, at: null };
 }
 
+// The tempo of a take played without the metronome: its commonest gap
+// between notes (the median) taken as one beat, kept between 40 and 200.
+export function guessBpm(take) {
+  const gaps = take.notes.slice(1).map((n, i) => n.at - take.notes[i].at).filter((g) => g > 60).sort((a, b) => a - b);
+  if (!gaps.length) return 90;
+  const beat = gaps[Math.floor(gaps.length / 2)];
+  return Math.round(Math.max(40, Math.min(200, 60000 / beat)));
+}
+
 // The song a take makes: its notes of the scale, timed to the beat and rounded
 // to half beats. Notes off the scale, or played together, are left out.
 // `bpm` the tempo it was played at; `beat0` (ms) when the first beat fell.
