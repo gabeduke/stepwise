@@ -56,6 +56,8 @@ So the four stones around you always carry four different notes, three stones in
 
 **The Meadow** is where a new game starts: a lane walked east by steps, a path down the hill by 3rds, a hillside walked back west, a long stair of 3rds down that runs off a two-octave keyboard (so it needs the octave reset), and two 3rds north to the road into the village.
 
+**Names.** In the Meadow the stones you can step to show their notes. Everywhere after it they do not: each way on is a plain ring, only the note you stand on is named (at your feet, and lit on the piano), and the rest is worked out from it by the rule, or by ear. `r` (Listen) plays the note you stand on. `v` (the Notes button) names the ways on again, or hides them, anywhere; the choice is kept. A level says which it is with its `notes` field.
+
 A wrong note costs nothing: you stay where you are. `Esc` or `l` opens the map; the Village button comes back.
 
 ### Editing the world
@@ -63,6 +65,10 @@ A wrong note costs nothing: you stay where you are. `Esc` or `l` opens the map; 
 The village is [`world/stepwise.ldtk`](world/stepwise.ldtk), an [LDtk](https://ldtk.io) project (made for 1.5.3). Open it in LDtk and edit it there: paint tiles on `Ground` and `Props`, and place `Stone`, `Door`, `Gate`, `Exit`, `Sign` and `Villager` on `Entities`. Each entity's fields are described in the editor. In texts, `{1}` to `{7}` become the notes of the key and `{key}` its name. A level's `key` field says which key it is. A key has one village (its level with `area` empty) and may have areas beside it (`area` set, e.g. `Meadow`): an `Exit`'s `to` names a key's village (`C`) or an area (`C:Meadow`). A `Villager` with `teaches` set (`3rd` or `5th`) teaches that move to whoever stands beside them.
 
 Script edits go through `tools/world/ldtk_edit.mjs`, which writes the file in LDtk's own layout (`tools/world/ldtk_json.mjs`), so a later save in the editor changes nothing. `node tools/world/build_meadow.mjs` writes the Meadow and refuses once it has been edited in LDtk.
+
+**Open ground.** Paint cells on the `Field` layer (IntGrid) and every one is a stone, by the same rule, so an area can be roamed rather than walked along a path: a meadow, a pond. `Land` is walked; `Water` is rowed (the player is in a boat there, and it is drawn as water). Open ground has no gaps, so no leaps. Doors, gates and exits still want dead ends and paths, so keep them off it or at its edge.
+
+**Things and spells.** A `Thing` stands on a cell of its own and answers a spell: chords of the key held one after another, any octaves, each within three seconds of the last (I to vi may keep C and E held). Its `spell` is a spell's name from [`js/progression.js`](js/progression.js) (`Sleep`, `Lightning`, `Fog`) or numerals in order (`vii°`, `V I`); `is` may name the tile it stands for there (`sleeper`), and the tests check it answers that tile's spell. Cast it while standing beside it and it is done for good: it goes (`gone`, a cricket caught) or stays changed (`doneTile`, or a mote that glows, a torch lit). It says `text` until then and `doneText` after. Beside one, the notes of its spell build the spell and do not move you, so the tests make sure every stone beside a thing has another way on. Nothing in the world uses these yet; [`tests/spells.test.js`](tests/spells.test.js) plays them on small made-up levels. `node tools/world/add_open_ground.mjs` added the layer and the entity to the world file.
 
 Water is painted on the `Water` layer (IntGrid). It is only for looks: any two stones two apart north–south with no stone between are a leap, water or not, so leave a stone in the middle where no leap is wanted.
 

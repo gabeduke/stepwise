@@ -20,7 +20,20 @@
 // Play the note you stand on in another octave: that moves your hand, not
 // you. Until a first note is played the hand is free, and any octave will do.
 //
+// Open ground: cells painted on a level's Field layer are stones too, one to
+// a cell, by the same rule, so an area can be roamed freely rather than
+// walked along a path. A cell painted Water is crossed by boat.
+//
+// Things: a Thing in the world file stands on a cell of its own (never a
+// stone) and answers a spell: chords of the key held one after another
+// (js/spells.js). Cast it beside the thing and the thing is done (a cricket
+// caught, a torch lit), and stays done. While you stand beside a thing not
+// yet done, the notes of its spell build the spell and do not move you.
+//
 // Pure: notes in, events out. The view animates them and decides nothing.
+
+import { CHORDS, TILES } from './progression.js';
+import { Caster, endsWith, parseSpell } from './spells.js';
 
 const mod = (n, m) => ((n % m) + m) % m;
 
@@ -31,8 +44,7 @@ export const DIRS = [
   { dir: 'n', dx: 0, dy: -1 },
   { dir: 's', dx: 0, dy: 1 },
 ];
-// Scale degrees (0 = keynote) of the three chords a gate can ask for.
-const CHORDS = { 1: [0, 2, 4], 4: [3, 5, 0], 5: [4, 6, 1] };
+// The three chords a gate can ask for, by its `chord` field.
 const NUMERAL = { 1: 'I', 4: 'IV', 5: 'V' };
 const NODE_KINDS = { Start: 'stone', Stone: 'stone', Door: 'door', Gate: 'gate', Exit: 'exit' };
 const TALKERS = new Set(['Sign', 'Villager']);
@@ -68,26 +80,40 @@ export function buildMap(level, scale, key = level.fields.key, { moves = WORLD_M
   const nodes = new Map();
   const byCell = new Map();
   const talkers = [];
+  const things = [];
   const clashes = [];
+  const field = level.field ?? new Map();
+  const noteAt = (cx, cy) => {
+    const degree = mod(cx - sx + 2 * (sy - cy), 7);
+    return { degree, pc: scale[degree].pc, name: scale[degree].name };
+  };
   for (const e of level.entities) {
     const f = e.fields;
+    if (e.kind === 'Thing') {
+      const spell = parseSpell(f.spell);
+      const pcs = spell ? [...new Set(spell.chords.flatMap((c) => CHORDS[c].map((d) => scale[d].pc)))] : [];
+      things.push({
+        id: e.id, cx: e.cx, cy: e.cy, spell, spellText: f.spell ?? '', is: f.is || null,
+        tile: f.tile ?? null, doneTile: f.doneTile ?? null, gone: !!f.gone,
+        text: fill(f.text) || null, doneText: fill(f.doneText) || null, pcs,
+      });
+      continue;
+    }
     if (TALKERS.has(e.kind)) {
       talkers.push({ id: e.id, kind: e.kind.toLowerCase(), cx: e.cx, cy: e.cy, tile: f.tile ?? null, text: fill(f.text), teaches: f.teaches || null });
       continue;
     }
     const kind = NODE_KINDS[e.kind];
     if (!kind) continue;
-    const degree = mod(e.cx - sx + 2 * (sy - e.cy), 7);
     const node = {
       id: e.id,
       kind,
       cx: e.cx,
       cy: e.cy,
-      degree,
-      pc: scale[degree].pc,
-      name: scale[degree].name,
+      ...noteAt(e.cx, e.cy),
       hidden: kind === 'stone' && !!f.hidden,
       start: e.kind === 'Start',
+      ground: field.get(cell(e.cx, e.cy)) ?? null,
     };
     if (kind === 'door') node.game = String(f.game ?? '').toLowerCase();
     if (kind === 'exit') node.to = f.to ?? '';
@@ -95,7 +121,7 @@ export function buildMap(level, scale, key = level.fields.key, { moves = WORLD_M
       node.opens = String(f.opens ?? 'Wins').toLowerCase() === 'chord' ? 'chord' : 'wins';
       node.needs = f.needs ?? 1;
       node.chord = f.chord ?? 1;
-      const degs = CHORDS[node.chord];
+      const degs = CHORDS[NUMERAL[node.chord]];
       if (node.opens === 'chord' && degs) {
         node.chordPcs = degs.map((d) => scale[d].pc);
         node.chordNames = degs.map((d) => scale[d].name);
@@ -108,6 +134,16 @@ export function buildMap(level, scale, key = level.fields.key, { moves = WORLD_M
     nodes.set(node.id, node);
     byCell.set(at, node);
   }
+  // Open ground: every painted cell not already a stone, and not a thing's.
+  const thingCells = new Set(things.map((t) => cell(t.cx, t.cy)));
+  for (const [at, ground] of field) {
+    if (byCell.has(at) || thingCells.has(at)) continue;
+    const [cx, cy] = at.split(',').map(Number);
+    const node = { id: `cell:${at}`, kind: 'stone', cx, cy, ...noteAt(cx, cy), hidden: false, start: false, ground };
+    nodes.set(node.id, node);
+    byCell.set(at, node);
+  }
+  for (const t of things) if (byCell.has(cell(t.cx, t.cy))) clashes.push(cell(t.cx, t.cy));
   for (const n of nodes.values()) {
     n.next = [];
     for (const d of DIRS) {
@@ -124,7 +160,7 @@ export function buildMap(level, scale, key = level.fields.key, { moves = WORLD_M
       if (other && !byCell.has(over)) n.next.push({ dir: d.dir, id: other.id, leap: true, move: '5th', semis: span(scale, n.degree, 4, d.dy < 0) });
     }
   }
-  return { key, id: level.id, w: level.w, h: level.h, nodes, byCell, talkers, start: start?.id ?? null, clashes, scale };
+  return { key, id: level.id, w: level.w, h: level.h, nodes, byCell, talkers, things, start: start?.id ?? null, clashes, scale };
 }
 
 // Semitones from scale degree d, n scale steps up (or down).
@@ -196,6 +232,21 @@ export function validate(map, { keys = null, games = GAMES } = {}) {
     }
   }
 
+  // Things: a spell the key can play, a tile the model knows, and no stone
+  // beside one where every way on is a note of its spell (that would trap you).
+  const tiles = new Map(TILES.map((t) => [t.id, t]));
+  for (const t of map.things ?? []) {
+    const at = `thing at ${t.cx},${t.cy}`;
+    if (!t.spell) out.push(`The ${at} answers "${t.spellText}", which is not a spell or chords of the key.`);
+    if (t.is && !tiles.has(t.is)) out.push(`The ${at} is a ${t.is}, which js/progression.js does not list among its tiles.`);
+    else if (t.is && t.spell?.id && !tiles.get(t.is).answers.includes(t.spell.id)) out.push(`The ${at} is a ${t.is}, which does not answer ${t.spell.id}.`);
+    if (!t.spell) continue;
+    for (const n of map.nodes.values()) {
+      if (Math.abs(n.cx - t.cx) > 1 || Math.abs(n.cy - t.cy) > 1 || !n.next.length) continue;
+      if (n.next.every((x) => t.pcs.includes(map.nodes.get(x.id).pc))) out.push(`Beside the ${at}, the ${where(n)} has no way on that is not a note of its spell.`);
+    }
+  }
+
   // Play it in order: a gate that counts wins opens once enough games are in reach.
   let wins = 0;
   let seen = new Set();
@@ -226,6 +277,9 @@ export class World {
     this.at = saved && has(saved.at) ? saved.at : map.start;
     this.visited = new Set((saved?.visited ?? []).filter(has));
     this.open = new Set((saved?.open ?? []).filter(has));
+    const things = new Set((map.things ?? []).map((t) => t.id));
+    this.done = new Set((saved?.done ?? []).filter((id) => things.has(id)));
+    this.caster = new Caster(map.scale);
     this.visited.add(this.at);
     this.setWins(wins);
   }
@@ -235,7 +289,23 @@ export class World {
   }
 
   snapshot() {
-    return { at: this.at, visited: [...this.visited], open: [...this.open] };
+    return { at: this.at, visited: [...this.visited], open: [...this.open], done: [...this.done] };
+  }
+
+  // The things beside the player that a spell has not done yet.
+  thingsHere() {
+    const here = this.here;
+    return (this.map.things ?? []).filter((t) => t.spell && !this.done.has(t.id) && Math.abs(t.cx - here.cx) <= 1 && Math.abs(t.cy - here.cy) <= 1);
+  }
+
+  // The notes that build a spell where you stand, rather than move you: a shut
+  // chord gate's, and the spell of every thing beside you not yet done. With
+  // the id of what they are for.
+  _building(pc) {
+    const gate = this.gateHere();
+    if (gate?.chordPcs?.includes(pc)) return { gate: gate.id };
+    const t = this.thingsHere().find((x) => x.pcs.includes(pc));
+    return t ? { thing: t.id } : null;
   }
 
   isOpen(node) {
@@ -299,12 +369,12 @@ export class World {
     const pc = mod(midi, 12);
     const here = this.here;
     if (pc === here.pc) {
-      // Beside a shut chord gate whose chord has this note, it is the chord
-      // being built: the hand moves, quietly.
-      const building = this.gateHere();
-      if (building?.chordPcs?.includes(pc)) {
+      // Beside a shut chord gate or a thing whose spell has this note, it is
+      // the spell being built: the hand moves, quietly.
+      const building = this._building(pc);
+      if (building) {
         this.hand = midi;
-        return [{ type: 'tone', midi, gate: building.id }];
+        return [{ type: 'tone', midi, ...building }];
       }
       const moved = this.hand != null && midi !== this.hand;
       const event = moved ? { type: 'reset', midi, from: this.hand } : { type: 'ring', midi };
@@ -315,6 +385,10 @@ export class World {
     // Beside a shut chord gate, a note of its chord is the chord being built.
     const gate = this.gateHere();
     if (gate?.chordPcs?.includes(pc) && (!o || o.shut)) return [{ type: 'tone', midi, gate: gate.id }];
+    // Beside a thing, a note of its spell builds the spell, even where it
+    // would be a way on: step away by another note first.
+    const thing = this.thingsHere().find((t) => t.pcs.includes(pc));
+    if (thing) return [{ type: 'tone', midi, thing: thing.id }];
     if (!o) {
       // A way out you have not learned yet.
       const later = this.options(true).find((x) => x.node.pc === pc && !this.moves.has(x.move));
@@ -348,11 +422,25 @@ export class World {
     return out;
   }
 
-  // The notes held down right now. Opens a chord gate beside the player.
-  held(midis) {
-    const pcs = new Set(midis.map((m) => mod(m, 12)));
-    if (pcs.size < 3) return [];
+  // The notes held down right now, and when (ms). Opens a chord gate beside
+  // the player, and casts a spell at a thing beside them: there, a chord that
+  // lands is said (`chord`), and a run of them that ends with a thing's spell
+  // does it.
+  held(midis, now = 0) {
     const events = [];
+    const landed = this.caster.held(midis, now);
+    const near = this.thingsHere();
+    if (landed && near.length) {
+      events.push({ type: 'chord', chord: landed });
+      const cast = near.filter((t) => endsWith(this.caster.seq, t.spell.chords));
+      for (const t of cast) {
+        this.done.add(t.id);
+        events.push({ type: 'cast', thing: t.id, chords: [...t.spell.chords], spell: t.spell.id });
+      }
+      if (cast.length) this.caster.clear();
+    }
+    const pcs = new Set(midis.map((m) => mod(m, 12)));
+    if (pcs.size < 3) return events;
     for (const o of this.options()) {
       const g = o.node;
       if (!o.shut || g.opens !== 'chord' || !g.chordPcs) continue;
@@ -371,7 +459,11 @@ export class World {
     const g = this.gateHere();
     if (g) return { from: g.id, kind: 'gate', text: g.text || gateText(g, this) };
     let best = null;
-    for (const t of this.map.talkers) {
+    const speakers = [
+      ...this.map.talkers,
+      ...(this.map.things ?? []).map((t) => ({ id: t.id, kind: 'thing', cx: t.cx, cy: t.cy, text: this.done.has(t.id) ? t.doneText : t.text })).filter((t) => t.text),
+    ];
+    for (const t of speakers) {
       const dx = Math.abs(t.cx - here.cx);
       const dy = Math.abs(t.cy - here.cy);
       if (dx > 1 || dy > 1) continue;

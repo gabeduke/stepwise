@@ -132,6 +132,14 @@ export class Overworld {
         for (let i = 0; i < 16; i++) this.fx.push({ kind: 'spark', x: this.world.here.cx, y: this.world.here.cy, a: (i / 16) * Math.PI * 2, t0: this.now, dur: 900 });
       } else if (e.type === 'ring') {
         this.fx.push({ kind: 'ring', x: this.world.here.cx, y: this.world.here.cy, hue: HUES[this.world.here.degree], t0: this.now, dur: 520 });
+      } else if (e.type === 'chord') {
+        // A chord heard beside a thing: its numeral over the player.
+        this.fx.push({ kind: 'emote', text: e.chord, t0: this.now, dur: 900 });
+      } else if (e.type === 'cast') {
+        const t = this.world.map.things.find((x) => x.id === e.thing);
+        this.fading.set(t.id, this.now);
+        this.fx.push({ kind: 'ring', x: t.cx, y: t.cy, hue: 48, t0: this.now, dur: 700 });
+        for (let i = 0; i < 14; i++) this.fx.push({ kind: 'spark', x: t.cx, y: t.cy, a: (i / 14) * Math.PI * 2, t0: this.now, dur: 800 });
       } else if (e.type === 'open') {
         const g = nodes.get(e.gate);
         this.fading.set(g.id, this.now);
@@ -322,7 +330,9 @@ export class Overworld {
       const p = clamp((ms - hop.t0) / dur, 0, 1);
       const q = ease(p);
       this.pos = { x: hop.from.cx + (hop.to.cx - hop.from.cx) * q, y: hop.from.cy + (hop.to.cy - hop.from.cy) * q };
-      lift = Math.sin(Math.PI * p) * (hop.leap ? 0.85 : 0.34);
+      // Afloat from one water stone to the next, the boat glides: no hop.
+      const rowing = hop.from.ground === 'water' && hop.to.ground === 'water';
+      lift = rowing ? 0 : Math.sin(Math.PI * p) * (hop.leap ? 0.85 : 0.34);
       if (hop.to.cx !== hop.from.cx) this.face = hop.to.cx > hop.from.cx ? 1 : -1;
       // Passing over water, the leap's shadow stirs it.
       if (hop.leap && p >= 0.5 && !hop.splashed) {
@@ -388,7 +398,8 @@ export class Overworld {
     const fogAt = (n) => this.fog[n.cx + n.cy * level.w] ?? 1;
     for (const n of map.nodes.values()) {
       if (!inView(n.cx, n.cy)) continue;
-      this._tile(this.town, STONE_TILE, n.cx, n.cy);
+      // Open ground is its own stone: grass or water is drawn already.
+      if (!n.id.startsWith('cell:')) this._tile(this.town, STONE_TILE, n.cx, n.cy);
       if (n.hidden && !world.visited.has(n.id)) this._mist(n, ms);
       if (n.kind === 'gate') {
         const began = this.fading.get(n.id);
@@ -409,6 +420,7 @@ export class Overworld {
       if (t.kind === 'sign') this._tile(this.town, SIGN_TILE, t.cx, t.cy);
       else this._tile(this.dungeon, t.tile ?? 85, t.cx, t.cy, { oy: Math.round(Math.sin(ms / 420 + t.cx) * 0.5 + 0.5) * -this.S });
     }
+    for (const t of map.things ?? []) if (inView(t.cx, t.cy)) this._thing(t, ms);
 
     // Fog over everything not yet seen.
     for (let cy = first.y; cy <= lastCell.y; cy++) {
@@ -480,13 +492,18 @@ export class Overworld {
       }
     }
 
-    // The player: a shadow that shrinks as they leave the ground.
+    // The player: a shadow that shrinks as they leave the ground, or a boat
+    // under them on the water.
     const [px, py] = this._at(this.pos.x, this.pos.y);
-    ctx.fillStyle = 'rgba(0,0,0,0.28)';
-    ctx.beginPath();
-    const high = Math.min(lift, 0.6); // a leap's shadow stops shrinking at a hop's height and a half
-    ctx.ellipse(px + T / 2 + ox, py + T * 0.9 + oy, T * (0.3 - high * 0.3), T * (0.11 - high * 0.1), 0, 0, Math.PI * 2);
-    ctx.fill();
+    const afloat = (hop ? (hop.from.ground === 'water' && hop.to.ground === 'water') || (lift < 0.05 && hop.to.ground === 'water') : world.here.ground === 'water');
+    if (afloat) this._boat(px + ox, py + oy, ms);
+    else {
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      const high = Math.min(lift, 0.6); // a leap's shadow stops shrinking at a hop's height and a half
+      ctx.ellipse(px + T / 2 + ox, py + T * 0.9 + oy, T * (0.3 - high * 0.3), T * (0.11 - high * 0.1), 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     const idle = this.hops.length ? 0 : Math.round(Math.sin(ms / 380) * 0.5 + 0.5) * -this.S;
     this._tile(this.dungeon, PLAYER_TILE, this.pos.x, this.pos.y, { ox, oy: oy + idle - lift * T - T * 0.12, flip: this.face < 0, sx: 1 + squash, sy: 1 - squash });
     // With the names off, the one note named is the one you stand on, at your feet.
@@ -624,6 +641,62 @@ export class Overworld {
       ctx.fillStyle = `rgba(255,253,246,${(0.9 * fade).toFixed(3)})`;
       ctx.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s, s);
     }
+  }
+
+  // A thing a spell answers: its tile from the dungeon sheet if it has one,
+  // otherwise a small glowing mote. Done, it fades away (gone), takes its
+  // done tile, or glows bright.
+  _thing(t, ms) {
+    const done = this.world.done.has(t.id);
+    const began = this.fading.get(t.id);
+    const p = began !== undefined ? clamp((ms - began) / 600, 0, 1) : 1;
+    if (began !== undefined && p >= 1) this.fading.delete(t.id);
+    const alpha = done && t.gone ? 1 - p : 1;
+    if (alpha <= 0) return;
+    const tile = done && !t.gone ? t.doneTile ?? t.tile : t.tile;
+    if (tile != null) {
+      this._tile(this.dungeon, tile, t.cx, t.cy, { alpha, oy: Math.round(Math.sin(ms / 300 + t.cy) * 0.5 + 0.5) * -this.S });
+      return;
+    }
+    const ctx = this.ctx;
+    const T = TILE * this.S;
+    const [x, y] = this._at(t.cx, t.cy);
+    const lit = done && !t.gone;
+    // A mote that drifts and pulses; lit, it is warm and bright.
+    const dx = Math.sin(ms / 520 + t.cx) * T * 0.12;
+    const dy = Math.cos(ms / 410 + t.cy) * T * 0.08;
+    const glow = lit ? 0.42 : 0.24 + 0.06 * Math.sin(ms / 260 + t.cx);
+    const g = ctx.createRadialGradient(x + T / 2 + dx, y + T / 2 + dy, 0, x + T / 2 + dx, y + T / 2 + dy, T * glow);
+    g.addColorStop(0, `rgba(255,236,150,${(0.95 * alpha).toFixed(3)})`);
+    g.addColorStop(1, 'rgba(255,200,90,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - T / 2, y - T / 2, T * 2, T * 2);
+    const s = Math.max(2, Math.round(this.S * (lit ? 2 : 1.4)));
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = lit ? '#fff6c8' : '#2f3a1e';
+    ctx.fillRect(Math.round(x + T / 2 + dx - s / 2), Math.round(y + T / 2 + dy - s / 2), s, s);
+    ctx.globalAlpha = 1;
+  }
+
+  // A little rowing boat, at the top-left corner of the player's cell.
+  _boat(x, y, ms) {
+    const ctx = this.ctx;
+    const S = this.S;
+    const T = TILE * S;
+    const rock = Math.round(Math.sin(ms / 500) * S * 0.5);
+    const top = y + T * 0.62 + rock;
+    ctx.fillStyle = '#5a3a22';
+    ctx.beginPath();
+    ctx.moveTo(x + S, top);
+    ctx.lineTo(x + T - S, top);
+    ctx.lineTo(x + T - S * 3, top + S * 5);
+    ctx.lineTo(x + S * 3, top + S * 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#8a5a34';
+    ctx.fillRect(x + S, top, T - S * 2, S * 1.5);
+    ctx.fillStyle = RIPPLE;
+    ctx.fillRect(x, top + S * 5, T, S);
   }
 
   // A way on without its note: a small ring on the stone, the same for every

@@ -10,6 +10,7 @@ import { Piano, noteLabels } from './piano.js';
 import { REGIONS, activityById, isCleared, isOpen, regionById, regionByPc } from './regions.js';
 import { Village } from './village.js';
 import { keyOfPlace } from './ldtk.js';
+import { SPELLS } from './progression.js';
 import { MidiNotes, listensTo } from './midi.js';
 import { Pond } from './pond.js';
 import { installButton, keepSaves, registerServiceWorker } from './pwa.js';
@@ -771,6 +772,10 @@ function worldMoved(events = []) {
       worldTips();
     } else if (e.type === 'step') {
       say('');
+    } else if (e.type === 'cast') {
+      // What the thing says now is in its bubble; here, the spell that did it.
+      const spell = SPELLS.find((x) => x.id === e.spell);
+      say(`${spell ? `<b>${spell.name}</b>: ` : ''}${e.chords.join(' → ')}.`, 'good');
     } else if (e.type === 'open' && e.by === 'chord') {
       const g = village.world.map.nodes.get(e.gate);
       say(`The <b>${g.numeral}</b> gate opens: ${g.chordNames.join(', ')}.`, 'good');

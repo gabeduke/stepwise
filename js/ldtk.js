@@ -14,10 +14,18 @@ export function parseProject(json) {
   for (const e of json.defs?.entities ?? []) {
     if (e.tileRect) entityTiles[e.identifier] = { ts: e.tileRect.tilesetUid, sx: e.tileRect.x, sy: e.tileRect.y };
   }
+  // The names of each IntGrid layer's values, by layer and value.
+  const gridNames = {};
+  for (const l of json.defs?.layers ?? []) {
+    if (l.type === 'IntGrid') gridNames[l.identifier] = Object.fromEntries((l.intGridValues ?? []).map((v) => [v.value, String(v.identifier ?? '').toLowerCase()]));
+  }
   const levels = (json.levels ?? []).map((lv) => {
     const layers = [];
     const entities = [];
     const water = new Set(); // "x,y" cells painted on an IntGrid layer named Water
+    // "x,y" -> 'land' or 'water': cells painted on an IntGrid layer named
+    // Field. Every one is a stone of its own, for open ground to roam.
+    const field = new Map();
 
     let grid = json.defaultGridSize ?? 16;
     // LDtk lists the top layer first; draw order is the reverse.
@@ -39,6 +47,17 @@ export function parseProject(json) {
         const w = li.__cWid;
         (li.intGridCsv ?? []).forEach((v, i) => v && water.add(`${i % w},${Math.floor(i / w)}`));
       }
+      if (li.__type === 'IntGrid' && li.__identifier === 'Field') {
+        const w = li.__cWid;
+        const names = gridNames.Field ?? {};
+        (li.intGridCsv ?? []).forEach((v, i) => {
+          if (!v) return;
+          const at = `${i % w},${Math.floor(i / w)}`;
+          const ground = names[v] === 'water' ? 'water' : 'land';
+          field.set(at, ground);
+          if (ground === 'water') water.add(at); // drawn as water too
+        });
+      }
       const tiles = [...(li.gridTiles ?? []), ...(li.autoLayerTiles ?? [])];
       if (!tiles.length) continue;
       layers.push({
@@ -58,6 +77,7 @@ export function parseProject(json) {
       layers,
       entities,
       water,
+      field,
     };
   });
   return { tilesets, entityTiles, levels };

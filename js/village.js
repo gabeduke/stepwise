@@ -156,21 +156,26 @@ export class Village {
     return events;
   }
 
-  // The notes held down now: a chord gate beside the player may open.
+  // The notes held down now: a chord gate beside the player may open, and a
+  // thing beside them may answer a spell.
   held(midis) {
     if (!this.world || this.busy) return [];
-    const events = this.world.held(midis);
-    if (events.length) {
+    const events = this.world.held(midis, performance.now());
+    if (!events.length) return events;
+    const done = events.some((e) => e.type === 'open' || e.type === 'cast');
+    if (done) {
       this.synth.chord([...midis].sort((a, b) => a - b));
-      this.view.play(events);
       this.hooks.save(this.place, this.world.snapshot());
-      this.hooks.moved(events);
     }
+    this.view.play(events);
+    this.hooks.moved(events);
     return events;
   }
 
+  // Beside a shut chord gate, or a thing a spell has not done yet: where taps
+  // on the piano on screen latch, so one pointer can hold a chord.
   nearChordGate() {
-    return this.world?.gateHere()?.opens === 'chord';
+    return this.world?.gateHere()?.opens === 'chord' || !!this.world?.thingsHere().length;
   }
 
   // The notes that lead somewhere from here, for the piano to light: the

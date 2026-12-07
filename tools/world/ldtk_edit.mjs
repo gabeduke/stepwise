@@ -97,6 +97,40 @@ export function open(file = FILE) {
       }
       return f;
     },
+    // Add an entity kind, shaped like the ones already there, with no fields
+    // yet (add them with entityField). Returns its def.
+    entityKind(identifier, { color = '#C8D0D8', doc = null, tileRect = null } = {}) {
+      let d = json.defs.entities.find((e) => e.identifier === identifier);
+      if (d) return d;
+      const like = json.defs.entities.find((e) => e.identifier === 'Sign');
+      d = { ...structuredClone(like), identifier, uid: uid(), doc, color, fieldDefs: [] };
+      // Without a picture of its own it is drawn as a plain marker in the editor.
+      Object.assign(d, tileRect ? { tileRect, tilesetId: tileRect.tilesetUid } : { tileRect: null, tilesetId: null, renderMode: 'Ellipse', showName: true });
+      json.defs.entities.push(d);
+      return d;
+    },
+    // Add an IntGrid layer, shaped like Water, listed just after it (so drawn
+    // just under it in the editor), and an empty instance of it on every level.
+    // values: [{ identifier, color }], numbered from 1.
+    intGridLayer(identifier, values, { doc = null, uiColor = '#7FB86A' } = {}) {
+      let d = json.defs.layers.find((l) => l.identifier === identifier);
+      if (!d) {
+        const like = json.defs.layers.find((l) => l.identifier === 'Water');
+        d = {
+          ...structuredClone(like), identifier, uid: uid(), doc, uiColor,
+          intGridValues: values.map((v, i) => ({ value: i + 1, identifier: v.identifier, color: v.color, tile: null, groupUid: 0 })),
+        };
+        json.defs.layers.splice(json.defs.layers.indexOf(like) + 1, 0, d);
+      }
+      for (const level of json.levels) {
+        if (level.layerInstances.some((l) => l.layerDefUid === d.uid)) continue;
+        const like = level.layerInstances.find((l) => l.__identifier === 'Water');
+        const li = { ...structuredClone(like), __identifier: identifier, iid: iid('layer', level.identifier, identifier), layerDefUid: d.uid, seed: 2000 + d.uid };
+        li.intGridCsv = new Array(like.__cWid * like.__cHei).fill(0);
+        level.layerInstances.splice(level.layerInstances.indexOf(like) + 1, 0, li);
+      }
+      return d;
+    },
     // Set a level field on one level.
     setLevelField(levelId, identifier, value) {
       const level = levelOf(levelId);

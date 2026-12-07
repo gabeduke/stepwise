@@ -85,7 +85,7 @@ export function draft(W, H) {
   return d;
 }
 
-const stampOf = (level) =>
+export const stampOf = (level) =>
   createHash('sha256')
     .update(JSON.stringify(level.layerInstances.map((l) => [l.entityInstances.map((e) => [e.__identifier, e.__grid, e.fieldInstances.map((f) => f.__value)]), l.gridTiles.length])))
     .digest('hex');

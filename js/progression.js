@@ -42,7 +42,10 @@ export const MOVES = [
 // and every chord here is built from that key's own scale: a spell never asks
 // for a black key the player has not met in that key's village. (So ii and vi
 // add none: D-F-A and A-C-E in C, A-C-E and E-G-B in G.)
-export const CHORDS = { I: [0, 2, 4], ii: [1, 3, 5], IV: [3, 5, 0], V: [4, 6, 1], vi: [5, 0, 2] };
+//
+// vii° is here for the world's things (js/spells.js): the diminished chord,
+// B-D-F in C, white keys like the rest. No spell in the chain asks for it yet.
+export const CHORDS = { I: [0, 2, 4], ii: [1, 3, 5], iii: [2, 4, 6], IV: [3, 5, 0], V: [4, 6, 1], vi: [5, 0, 2], 'vii°': [6, 1, 3] };
 export const SPELLS = [
   { id: 'spell:I', chords: ['I'], name: 'the I chord' },
   { id: 'spell:IV', chords: ['IV'], name: 'the IV chord' },
