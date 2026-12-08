@@ -711,7 +711,7 @@ function showHelp() {
   $('help-panel').innerHTML = `<h2>How to play</h2>
     <p><b>Practice</b> (<kbd>o</kbd>): runs to repeat until your hands know them. <kbd>1</kbd> Follow lights the next key; <kbd>2</kbd> Loop is from memory, and a slip starts the rep again; <kbd>3</kbd> Echo plays four notes for you to play back; <kbd>4</kbd> In time is one note a beat with the metronome (<kbd>[</kbd> <kbd>]</kbd> its speed). Clean reps earn points, and twenty open the next run. <kbd>r</kbd> hears the run, <kbd>Backspace</kbd> starts the rep again.</p>
     <p><b>In the village</b> the arrow keys walk, and every stone is a note. Play the note of a stone beside you to step onto it: east is a step up the scale, west a step down, north a third up, south a third down. Two stones north or south with water between is a leap: a 5th up or down. Hold a chord to open a chord gate. Doors lead to the games.</p>
-    <p>You stand on the key you last played, and every move goes the way the map goes: <b>east and north are up the keyboard, west and south are down</b>. (Before you learn the 3rd, a step may go in any octave.) Out of keys? Play the note you stand on in another octave: your hand moves there and you stay put.</p>
+    <p>East is a step up the scale, west a step down; north is a 3rd up, south a 3rd down. <b>Any octave will do</b>: play the note of the stone you want.</p>
     <p>Past the Meadow the stones you can step to are not named: only the note you stand on is. Work out the next one from it, by the rule above. <kbd>r</kbd> plays the note you stand on, and <kbd>v</kbd> (the Notes button) names the ways on again, or hides them, wherever you are.</p>
     <p><b>In a key's games</b> you play notes: on a MIDI keyboard, on the piano on screen, or on the <kbd>A</kbd> row (<kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> are the white keys from middle C, <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> the black; <kbd>z</kbd> and <kbd>x</kbd> move the row an octave down or up). <kbd>r</kbd> hears the clue again, <kbd>n</kbd> switches the piano's labels between note names and laptop keys, <kbd>Esc</kbd> opens the map.</p>
     <p>A MIDI keyboard also drives the map and the cards: play the note shown beside a choice, or any note to press the main button.</p>
@@ -929,8 +929,7 @@ function worldTips() {
   const moves = village.moves;
   const tips = [
     ['tip:walk', 'Walk with the arrow keys, or play a stone\'s note to step onto it. East is a step up the scale, west a step down.'],
-    moves.has('3rd') && ['tip:3rd', 'North: a third up the keyboard. South: a third down.'],
-    progress.resetSeen && ['tip:reset', 'Out of keys? Play the note you stand on in another octave.'],
+    moves.has('3rd') && ['tip:3rd', 'North: a 3rd up the scale. South: a 3rd down. Any octave will do.'],
     moves.has('5th') && ['tip:5th', 'Two north, over water: a 5th up. A leap is always played.'],
     ['tip:practice', '<kbd>o</kbd> opens the practice room: runs to repeat, for points.'],
     !village.namesShown() && ['tip:names', 'Only the note you stand on is named. <kbd>r</kbd> plays it; <kbd>v</kbd> names the rest.'],

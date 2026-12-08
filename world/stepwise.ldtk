@@ -5438,10 +5438,10 @@
 							"height": 16,
 							"defUid": 15,
 							"px": [64,128],
-							"fieldInstances": [{ "__identifier": "text", "__type": "String", "__value": "A long way down: every stone a 3rd lower. Out of keys? Play the note you stand on an octave higher. Your hand moves; you stay put.", "__tile": null, "defUid": 27, "realEditorValues": [{
+							"fieldInstances": [{ "__identifier": "text", "__type": "String", "__value": "A long way down: every stone a 3rd lower. Any octave will do.", "__tile": null, "defUid": 27, "realEditorValues": [{
 								"id": "V_String",
 								"params": [
-									"A long way down: every stone a 3rd lower. Out of keys? Play the note you stand on an octave higher. Your hand moves; you stay put."
+									"A long way down: every stone a 3rd lower. Any octave will do."
 								]
 							}] }],
 							"__worldX": -288,

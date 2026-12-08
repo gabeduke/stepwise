@@ -221,7 +221,7 @@ export class Village {
     const ways = this.world.options().filter((o) => !o.shut && o.known);
     const names = this.namesShown();
     const here = this.world.here.pc;
-    if (this.world.hand == null) return { pcs: ways.map((o) => o.node.pc), midis: [], here, names };
+    if (this.world.hand == null || !ways.some((o) => o.real)) return { pcs: ways.map((o) => o.node.pc), midis: [], here, names };
     return { pcs: [], midis: ways.map((o) => o.midi), hand: this.world.hand, here, names };
   }
 

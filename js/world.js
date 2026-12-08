@@ -12,13 +12,10 @@
 // A stone's six ways out (four steps, two leaps) still carry six different
 // notes, none of them its own.
 //
-// Real keys: you stand on the key you last played. A move is the interval
-// from it, so north is up the keyboard and south is down. REAL says which
-// moves ask for the exact key: until the 3rd is learned a step may be played
-// in any octave (the hand follows it); after that every move goes the way the
-// map goes. Out of keys?
-// Play the note you stand on in another octave: that moves your hand, not
-// you. Until a first note is played the hand is free, and any octave will do.
+// Octaves: a move is its note, in any octave (REAL is all off). The stricter
+// rule is kept for later: you stand on the key you last played, a move is the
+// interval from it, so north is up the keyboard; play the note you stand on in
+// another octave to move your hand, not you.
 //
 // Open ground: cells painted on a level's Field layer are stones too, one to
 // a cell, by the same rule, so an area can be roamed freely rather than
@@ -58,11 +55,13 @@ const cell = (x, y) => `${x},${y}`;
 // The moves the village knows, as js/progression.js names them (move:step …): a step
 // is east or west, a third north or south, a 5th the leap.
 export const WORLD_MOVES = ['step', '3rd', '5th'];
-// Which moves must be played on the real key, in the map's direction. Steps
-// are taught first in any octave; once the 3rd has taught that direction
-// matters, steps keep to it too ('after:3rd'). That also keeps a 7th up (a
-// step down in another octave) from ever being read as a step.
-export const REAL = { step: 'after:3rd', '3rd': true, '5th': true };
+// Which moves must be played on the real key, in the map's direction. For now
+// none: a move is its note in any octave, so a 7th up is a step down and a 6th
+// up a 3rd down, and the hand never has to be moved. KEYBOARD_REAL is the
+// stricter rule (steps free until the 3rd, then everything on the real key),
+// kept for when 7ths matter on the map.
+export const REAL = { step: false, '3rd': false, '5th': false };
+export const KEYBOARD_REAL = { step: 'after:3rd', '3rd': true, '5th': true };
 const SPAN = { step: 1, '3rd': 2, '5th': 4 }; // scale steps per move
 
 // level: one level from ldtk.js. scale: the key's seven notes, [{ pc, name }].
@@ -376,7 +375,9 @@ export class World {
         this.hand = midi;
         return [{ type: 'tone', midi, ...building }];
       }
-      const moved = this.hand != null && midi !== this.hand;
+      // Another octave moves the hand, which only matters when some move asks
+      // for the real key.
+      const moved = this.hand != null && midi !== this.hand && WORLD_MOVES.some((m) => this.isReal(m));
       const event = moved ? { type: 'reset', midi, from: this.hand } : { type: 'ring', midi };
       this.hand = midi;
       return [event];

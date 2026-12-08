@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { levelByKey, parseProject, placeOf } from '../js/ldtk.js';
-import { GAMES, World, buildMap, reach, validate } from '../js/world.js';
+import { GAMES, KEYBOARD_REAL, World, buildMap, reach, validate } from '../js/world.js';
 import { REGIONS, activityById, regionById } from '../js/regions.js';
 import { RANGE } from '../js/progression.js';
 const KEYS = REGIONS.map((r) => r.id);
@@ -289,10 +289,23 @@ test('the jetty explains the leap, and the shortcut back to the road opens from 
   assert.equal(s.known, false);
 });
 
-// ── real keys ──
+// ── octaves ──
+
+test('for now a move is its note in any octave: a 7th up is a step down, a 6th up a 3rd down, and no hand to move', () => {
+  const w = new World(C());
+  w.noteOn(60);
+  const [west] = w.noteOn(71); // B, a 7th up from C
+  assert.deepEqual([west.type, west.dir], ['step', 'w']);
+  assert.equal(w.noteOn(48)[0].type, 'step', 'back east to C, two octaves down');
+  const [south] = w.noteOn(69); // A, a 6th up from C
+  assert.deepEqual([south.type, south.dir], ['step', 's']);
+  assert.deepEqual(w.noteOn(45).map((e) => e.type), ['ring'], 'the note stood on, in another octave, only rings');
+});
+
+// ── real keys, the stricter rule kept for when 7ths matter on the map ──
 
 test('north is up the keyboard and south is down: a 3rd must go the way the map goes', () => {
-  const w = new World(C());
+  const w = new World(C(), { real: KEYBOARD_REAL });
   assert.deepEqual(w.noteOn(60).map((e) => e.type), ['ring']); // the hand lands on middle C
   const [up] = w.noteOn(69); // the A above is a 6th up, not south
   assert.deepEqual([up.type, up.want, up.up, up.dir], ['wrong-way', 57, false, 's']);
@@ -308,7 +321,7 @@ test('north is up the keyboard and south is down: a 3rd must go the way the map 
 
 test('a step goes in any octave until the 3rd is learned, and then keeps to the keyboard too', () => {
   const moves = new Set(['step']);
-  const w = new World(C(), { moves });
+  const w = new World(C(), { moves, real: KEYBOARD_REAL });
   w.noteOn(60);
   assert.equal(w.noteOn(74)[0].type, 'step'); // D, an octave and a step up
   assert.equal(w.hand, 74);
@@ -322,7 +335,7 @@ test('a step goes in any octave until the 3rd is learned, and then keeps to the 
 });
 
 test('out of keys: the note you stand on, in another octave, moves the hand and not you', () => {
-  const w = new World(C());
+  const w = new World(C(), { real: KEYBOARD_REAL });
   w.noteOn(48); // C3, the bottom of the keys
   const south = w.options().find((o) => o.dir === 's');
   assert.equal(south.midi, 45, 'the A below C3 is off the bottom');
@@ -400,7 +413,6 @@ test('the Meadow is walked with steps alone until the villager teaches the 3rd, 
   assert.equal(w.here.to, 'C');
   for (const e of events) assert.ok(!['bump', 'blocked', 'wrong-way', 'unlearned'].includes(e.type), `${e.type} at ${JSON.stringify(e)}`);
   assert.deepEqual(played.filter((m) => !inRange(m)), []);
-  assert.ok(events.some((e) => e.type === 'reset'), 'on two octaves, the long stair needs the octave reset');
   assert.equal(w.visited.size, w.map.nodes.size);
 });
 
