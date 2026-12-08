@@ -911,7 +911,7 @@ function showWorld(to = place ?? homePlace()) {
   if (opened.length) say(gatesOpened(opened), 'good');
   // The first place whose ways on are not named says so, once. Returned too,
   // so a greeting said after this one can carry it.
-  else if (!village.namesShown() && !progress.namesSaid) {
+  else if (!village.namesShown() && !progress.namesSaid && once('say:names')) {
     progress.namesSaid = true;
     saveProgress();
     const text = 'From here on, only the note you stand on is named. Work out the rest from it, or press <kbd>r</kbd> to hear it. <kbd>v</kbd> names them all again.';
