@@ -586,7 +586,12 @@ export class Overworld {
         // Keep clear of the player, the ways on, and the names over doors.
         const doors = [...map.nodes.values()].filter((n) => n.kind === 'door' && inView(n.cx, n.cy)).map((n) => ({ cx: n.cx, cy: n.cy - 1 }));
         const avoid = [world.here, ...world.options().map((o) => o.node), ...doors];
-        this._bubble(talk.text, from.cx, from.cy - (talk.kind === 'gate' && !below ? 0.75 : 0), below, avoid);
+        // Words read on an earlier visit are not said again: a small mark stays.
+        if (talk.kind !== 'gate' && this.readBefore?.has(talk.from)) this._pill('…', from.cx, from.cy, { scale: 0.6, oy: -T * 0.7, bg: '#fffdf6', fg: '#1d2a24' });
+        else {
+          this._bubble(talk.text, from.cx, from.cy - (talk.kind === 'gate' && !below ? 0.75 : 0), below, avoid);
+          this.onRead?.(talk.from);
+        }
       }
     }
   }

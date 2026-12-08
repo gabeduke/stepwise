@@ -95,7 +95,7 @@ function shiftRow(by) {
   rowShift = next;
   markRow();
   if (labelKind === 'laptop') labelPiano();
-  say(`The <kbd>A</kbd> row now plays ${['C3 to C4', 'C4 to C5', 'C5 to C6'][rowShift / 12 + 1]}, marked under the piano. <kbd>z</kbd> and <kbd>x</kbd> move it.`);
+  say(firstTime('say:row') ? `The <kbd>A</kbd> row now plays ${['C3 to C4', 'C4 to C5', 'C5 to C6'][rowShift / 12 + 1]}, marked under the piano. <kbd>z</kbd> and <kbd>x</kbd> move it.` : ['C3', 'C4', 'C5'][rowShift / 12 + 1]);
 }
 const piano = new Piano($('piano'), {
   onDown: tapDown,
@@ -333,6 +333,18 @@ function loadProgress() {
   }
 }
 const progress = loadProgress();
+// Help is said once. A tip, intro or message with an id shows on the visit it
+// is first met, stays for that visit, and after that lives only behind `?`.
+const shownNow = new Set();
+function firstTime(id) {
+  if (shownNow.has(id)) return true;
+  if (progress.seen?.[id]) return false;
+  shownNow.add(id);
+  (progress.seen ??= {})[id] = 1;
+  saveProgress();
+  return true;
+}
+const freshList = (items) => items.filter(([id]) => firstTime(id)).map(([, text]) => text);
 // Where the player is, so a reload picks up there: the village of a key, a
 // mini-game (with its rounds so far), a spire, or the map after a win.
 function saveWhere(where) {
@@ -390,7 +402,7 @@ function buildHud() {
   $('lvl-title').textContent = level.title;
   $('lvl-concept').textContent = level.concept;
   $('par').textContent = ` / par ${level.par}`;
-  $('tips').innerHTML = level.tips.map((t) => `<li>${t}</li>`).join('');
+  $('tips').innerHTML = firstTime(`tips:${level.id}`) ? level.tips.map((t) => `<li>${t}</li>`).join('') : '';
 
   const verbs = [...level.verbs].sort((a, b) => a - b);
   $('palette').classList.toggle('many', verbs.length > 7);
@@ -476,7 +488,7 @@ function apply(events) {
       const from = level.base + e.index;
       clearTimeout(echoTimer);
       echoTimer = setTimeout(() => synth.echo(from, from + e.semis), landed ? 700 : 0);
-      say('The echo stone sings. Leap the interval you hear. <kbd>r</kbd> to hear it again.');
+      say(firstTime('say:echo') ? 'The echo stone sings. Leap the interval you hear. <kbd>r</kbd> to hear it again.' : '♪ <kbd>r</kbd>');
     } else if (e.type === 'listen') {
       if (e.notes.length > 1) synth.scale(e.notes);
       else synth.note(e.notes[0]);
@@ -518,12 +530,12 @@ function showTitle() {
   const welcome = back
     ? `<p>Welcome back. ${whereWords()}</p>`
     : `<p>Every town used to sing in its own key. Then the music went quiet. You are an apprentice tuner from <b>C</b>, the plainest town: every note a white key.</p>
-     <p>Every stone is a note. <b>Play the note of a stone beside you and you step onto it.</b> Your walk starts in the meadow above the town.</p>`;
+     <p>Walk with the arrow keys. Every stone is a note: play them, and your hands learn the way.</p>`;
   showCard(
     `<p class="eyebrow">A music theory adventure</p>
      <h2 class="logo">Stepwise</h2>
      ${welcome}
-     <p class="fine">Best with sound on. Play with a MIDI keyboard, the piano on screen, or the <kbd>A</kbd> row of your keyboard. With a MIDI keyboard, click or press a key here once first: browsers will not start sound from a MIDI note.</p>
+     ${back ? '' : '<p class="fine">Best with sound on. Play with'} a MIDI keyboard, the piano on screen, or the <kbd>A</kbd> row of your keyboard. With a MIDI keyboard, click or press a key here once first: browsers will not start sound from a MIDI note.</p>'}
      <div class="row"><button data-go class="primary">${back ? 'Continue' : 'Begin'} <kbd>Enter</kbd></button>${back ? '<button data-do="startOver">Start over</button>' : ''}</div>`,
     () => {
       synth.unlock();
@@ -677,7 +689,8 @@ function closeLevels() {
 
 function showHelp() {
   $('help-panel').innerHTML = `<h2>How to play</h2>
-    <p><b>In the village</b> every stone is a note. Play the note of a stone beside you to step onto it: east is a step up the scale, west a step down, north a third up, south a third down. Two stones north or south with water between is a leap: a 5th up or down. Hold a chord to open a chord gate. Doors lead to the games.</p>
+    <p><b>Practice</b> (<kbd>o</kbd>): runs to repeat until your hands know them. <kbd>1</kbd> Follow lights the next key; <kbd>2</kbd> Loop is from memory, and a slip starts the rep again; <kbd>3</kbd> Echo plays four notes for you to play back; <kbd>4</kbd> In time is one note a beat with the metronome (<kbd>[</kbd> <kbd>]</kbd> its speed). Clean reps earn points, and twenty open the next run. <kbd>r</kbd> hears the run, <kbd>Backspace</kbd> starts the rep again.</p>
+    <p><b>In the village</b> the arrow keys walk, and every stone is a note. Play the note of a stone beside you to step onto it: east is a step up the scale, west a step down, north a third up, south a third down. Two stones north or south with water between is a leap: a 5th up or down. Hold a chord to open a chord gate. Doors lead to the games.</p>
     <p>You stand on the key you last played, and every move goes the way the map goes: <b>east and north are up the keyboard, west and south are down</b>. (Before you learn the 3rd, a step may go in any octave.) Out of keys? Play the note you stand on in another octave: your hand moves there and you stay put.</p>
     <p>Past the Meadow the stones you can step to are not named: only the note you stand on is. Work out the next one from it, by the rule above. <kbd>r</kbd> plays the note you stand on, and <kbd>v</kbd> (the Notes button) names the ways on again, or hides them, wherever you are.</p>
     <p><b>In a key's games</b> you play notes: on a MIDI keyboard, on the piano on screen, or on the <kbd>A</kbd> row (<kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> are the white keys from middle C, <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> the black; <kbd>z</kbd> and <kbd>x</kbd> move the row an octave down or up). <kbd>r</kbd> hears the clue again, <kbd>n</kbd> switches the piano's labels between note names and laptop keys, <kbd>Esc</kbd> opens the map.</p>
@@ -741,8 +754,9 @@ function begin(L, skipIntro = false) {
   say('');
   synth.drone(null);
   if (index >= 0 || region) saveWhere({ mode: 'spire', id: L.id });
-  if (!skipIntro) return showIntro();
+  if (!skipIntro && firstTime(`intro:${L.id}`)) return showIntro();
   playing = true;
+  if (!skipIntro) synth.drone(level.dronePc, !!level.minor);
   if (level.tiles[game.pos].echo) apply(game.listen());
 }
 
@@ -805,6 +819,11 @@ const village = new Village($('world'), {
   },
   exit: (to) => (village.has(to) ? arrive(to) : showRoad(to)),
 });
+
+// What signs and villagers say is said once: on a later visit they show a
+// small mark instead.
+village.view.readBefore = new Set(Object.keys(progress.seen ?? {}).filter((k) => k.startsWith('talk:')).map((k) => k.slice(5)));
+village.view.onRead = (id) => shownNow.has(`talk:${id}`) || firstTime(`talk:${id}`);
 
 // Speech bubbles in the village keep clear of the Remember panel.
 village.view.cover = () => {
@@ -887,16 +906,17 @@ function showWorld(to = place ?? homePlace()) {
 // The Remember panel lists only the moves learned so far.
 function worldTips() {
   const moves = village.moves;
-  const tips = ['Walk with the arrow keys, or play a stone\'s note to step onto it.', 'East: one step up the scale. West: one step down.'];
-  if (moves.has('3rd')) tips.push('North: a third up the keyboard. South: a third down. Every move keeps to the keyboard.');
-  if (progress.resetSeen) tips.push('Out of keys? Play the note you stand on in another octave.');
-  if (moves.has('5th')) tips.push('Two north, over water: a 5th up. Two south: a 5th down. A leap is always played.');
-  tips.push('<kbd>o</kbd> opens the practice room: runs to repeat, for points and new moves.');
-  if (!village.namesShown()) tips.push('Only the note you stand on is named. <kbd>r</kbd> plays it; <kbd>v</kbd> names the rest.');
-  if (Object.keys(progress.stars).some((id) => id.endsWith(':chord'))) tips.push('Hold a chord to open a chord gate.');
-  tips.push('<kbd>c</kbd> records what you play, <kbd>p</kbd> plays it back and your ghost walks it. <kbd>m</kbd> is a metronome; <kbd>[</kbd> <kbd>]</kbd> set its speed. On a MIDI keyboard: the transport buttons, the first three pads, or the mod wheel up to record.');
-  if (takes[0]?.song) tips.push(`Your last tune, as a song: <code>${takes[0].song}</code>`);
-  $('tips').innerHTML = tips.map((t) => `<li>${t}</li>`).join('');
+  const tips = [
+    ['tip:walk', 'Walk with the arrow keys, or play a stone\'s note to step onto it. East is a step up the scale, west a step down.'],
+    moves.has('3rd') && ['tip:3rd', 'North: a third up the keyboard. South: a third down.'],
+    progress.resetSeen && ['tip:reset', 'Out of keys? Play the note you stand on in another octave.'],
+    moves.has('5th') && ['tip:5th', 'Two north, over water: a 5th up. A leap is always played.'],
+    ['tip:practice', '<kbd>o</kbd> opens the practice room: runs to repeat, for points.'],
+    !village.namesShown() && ['tip:names', 'Only the note you stand on is named. <kbd>r</kbd> plays it; <kbd>v</kbd> names the rest.'],
+    Object.keys(progress.stars).some((id) => id.endsWith(':chord')) && ['tip:chord', 'Hold a chord to open a chord gate.'],
+    ['tip:record', '<kbd>c</kbd> records, <kbd>p</kbd> plays it back, <kbd>m</kbd> is a metronome. More behind <kbd>?</kbd>.'],
+  ].filter(Boolean);
+  $('tips').innerHTML = freshList(tips).map((t) => `<li>${t}</li>`).join('');
 }
 
 // After every note: fresh hints on the piano, where you stand in the corner,
@@ -933,7 +953,10 @@ function worldMoved(events = []) {
   const s = village.state();
   $('lvl-concept').textContent = `Standing on ${s.at.note}${s.hand != null ? ` (${keyName(s.hand)})` : ''} · ${s.wins} of 5 games won`;
   for (const e of events) {
-    if (e.type === 'wrong-way') {
+    if (e.type === 'wrong-way' && !firstTime('say:wrong-way')) {
+      if (e.want >= piano.low && e.want <= piano.high) piano.flash(e.want, 'hit');
+      say('');
+    } else if (e.type === 'wrong-way') {
       const move = { step: 'a step', '3rd': 'a 3rd', '5th': 'a 5th' }[e.move];
       const head = `${DIR_WORD[e.dir]} is ${move} <b>${e.up ? 'up' : 'down'}</b> the keyboard`;
       if (e.want >= piano.low && e.want <= piano.high) {
@@ -944,14 +967,16 @@ function worldMoved(events = []) {
         say(`${head}, and that ${nameIn(e.want)} is off the keys. Move your hand first: play <b>${keyName(to)}</b>, the note you stand on, an octave ${to > s.hand ? 'up' : 'down'}.`, 'bad');
       }
     } else if (e.type === 'reset') {
-      say(`Your hand moves to ${keyName(e.midi)}. You stay where you are.`);
+      say(firstTime('say:reset') ? `Your hand moves to ${keyName(e.midi)}. You stay where you are.` : keyName(e.midi));
       if (!progress.resetSeen) {
         progress.resetSeen = true;
         saveProgress();
         worldTips();
       }
     } else if (e.type === 'play-to-leap') {
-      say(`${DIR_WORD[e.dir]} is a leap: play it. ${e.midi != null ? `<b>${keyName(e.midi)}</b>, a 5th ${e.up ? 'up' : 'down'}.` : `Play the stone you stand on, then a 5th ${e.up ? 'up' : 'down'}.`}`);
+      if (e.midi != null) piano.flash(e.midi, 'hit');
+      if (!firstTime('say:leap')) say(e.midi != null ? `♪ <b>${keyName(e.midi)}</b>` : '♪');
+      else say(`${DIR_WORD[e.dir]} is a leap: play it. ${e.midi != null ? `<b>${keyName(e.midi)}</b>, a 5th ${e.up ? 'up' : 'down'}.` : `Play the stone you stand on, then a 5th ${e.up ? 'up' : 'down'}.`}`);
     } else if (e.type === 'unlearned') {
       say(e.move === '5th' ? 'That stone is a leap away, and you have not learned to leap yet.' : 'You have not learned that move yet.', 'bad');
     } else if (e.type === 'learn') {
@@ -1043,7 +1068,8 @@ function beginDrill(a, skipIntro = false, snap = null) {
   $('lvl-title').textContent = a.title;
   $('lvl-concept').textContent = a.concept;
   $('par').textContent = '';
-  $('tips').innerHTML = a.tips.map((t) => `<li>${t}</li>`).join('');
+  const first = firstTime(`intro:${a.id}`);
+  $('tips').innerHTML = first ? a.tips.map((t) => `<li>${t}</li>`).join('') : '';
   $('palette').innerHTML = '';
   $('ruler').innerHTML = '';
   updateDrillHud();
@@ -1054,7 +1080,7 @@ function beginDrill(a, skipIntro = false, snap = null) {
   climbDrill();
   say('');
   synth.drone(null);
-  if (!skipIntro) return showDrillIntro();
+  if (!skipIntro && first) return showDrillIntro();
   goDrill();
 }
 
@@ -1096,18 +1122,20 @@ function present(p) {
   const big = $('prompt-big');
   const sub = $('prompt-sub');
   piano.clearHints();
+  // The words under the prompt are for the visit the game is met; after that, the prompt alone.
+  const wordy = shownNow.has(`intro:${activity.id}`);
   if (p.kind === 'find') {
     big.textContent = p.name;
-    sub.textContent = 'Play this note, in any octave';
+    sub.textContent = wordy ? 'Play this note, in any octave' : '';
   } else if (p.kind === 'run') {
     big.textContent = p.down ? '↓' : '↑';
-    sub.textContent = p.index === 0 ? `Start on ${region.id}` : `Note ${p.degree} of the scale, going ${p.down ? 'down' : 'up'}`;
+    sub.textContent = p.index === 0 ? `Start on ${region.id}` : wordy ? `Note ${p.degree} of the scale, going ${p.down ? 'down' : 'up'}` : `${p.degree}`;
   } else if (p.kind === 'chord') {
     big.textContent = p.label;
-    sub.textContent = `The ${p.numeral} chord: hold its three notes together`;
+    sub.textContent = wordy ? `The ${p.numeral} chord: hold its three notes together` : p.numeral;
   } else {
     big.textContent = '♪';
-    sub.innerHTML = `${region.id}, then another note. Play the second one. <kbd>r</kbd> hears it again.`;
+    sub.innerHTML = wordy ? `${region.id}, then another note. Play the second one. <kbd>r</kbd> hears it again.` : '<kbd>r</kbd>';
     const root = homeNote(p.tonic);
     synth.note(root, { dur: 1.0, vel: 0.7 });
     synth.note(root + mod12(p.pc - p.tonic), { delay: 0.75, dur: 1.4, vel: 0.8 });
@@ -1121,7 +1149,8 @@ function applyDrill(events) {
     if (e.type === 'hit') {
       for (const m of notes) piano.flash(m, 'hit');
       // Right note, another octave: it counts, and the next key along is named.
-      say(e.jump != null ? `Right note, but the scale goes along the keyboard: <b>${keyName(e.jump)}</b> was the next key ${e.index <= 7 ? 'up' : 'down'}.` : '');
+      if (e.jump != null) piano.flash(e.jump, 'hit');
+      say(e.jump != null && firstTime('say:run-jump') ? `Right note, but the scale goes along the keyboard: <b>${keyName(e.jump)}</b> was the next key ${e.index <= 7 ? 'up' : 'down'}.` : '');
       for (const m of latched) piano.setDown(m, held.has(m));
       latched.clear();
     } else if (e.type === 'miss') {
@@ -1135,7 +1164,7 @@ function applyDrill(events) {
         : 'Not that one. <kbd>r</kbd> hears it again.';
       const hint = e.tries >= (kind === 'ear' ? 3 : 2);
       const back = events.some((x) => x.type === 'back') ? ' Down a step.' : '';
-      say(hint ? `${tell}${back} The lit keys show it.` : `${tell}${back}`, 'bad');
+      say(`${tell}${back}`, 'bad');
       if (hint) piano.hint(drill.answer());
     } else if (e.type === 'prompt') {
       clearTimeout(promptTimer);
@@ -1445,10 +1474,10 @@ function renderMap() {
            return `<button class="lvl" data-act="${a.id}"><span class="id"><kbd>${r.names[i]}</kbd></span><span class="t">${a.title}</span><span class="s">${'★'.repeat(s) + '☆'.repeat(3 - s)}</span><span class="c">${a.concept}</span></button>`;
          })
          .join('')}</div>
-       <p class="fine">Tap a game, or play its note: ${r.names.slice(0, 5).join(', ')}. Play ${r.names[5]} for the village, ${r.names[6]} for the whole map.</p>`
+       ${firstTime('tip:map-games') ? `<p class="fine">Tap a game, or play its note: ${r.names.slice(0, 5).join(', ')}. Play ${r.names[5]} for the village, ${r.names[6]} for the whole map.</p>` : ''}`
     : `<h3>The circle of fifths</h3>
        <p>Every road on this map is a 5th. Clear a key, and the fog lifts from the keys on either side of it.</p>
-       <p class="fine">Tap a key, or play its keynote.</p>`;
+       ${firstTime('tip:map-keys') ? '<p class="fine">Tap a key, or play its keynote.</p>' : ''}`;
   $('map-panel').innerHTML = `<h2>The Map</h2>
     <div class="map-grid"><svg class="circle" viewBox="0 0 400 400" role="group" aria-label="The circle of fifths">${roads}${nodes}
       <text class="hub" x="200" y="194">circle of</text><text class="hub" x="200" y="214">fifths</text></svg>
