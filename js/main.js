@@ -14,6 +14,7 @@ import { SPELLS } from './progression.js';
 import { MidiControls, MidiNotes, listensTo } from './midi.js';
 import { Metronome, Recorder, guessBpm, songOf, songText, takeLength } from './tune.js';
 import { Pond } from './pond.js';
+import { EXERCISES, Practice, exerciseById, isOpenEx, totalPoints } from './practice.js';
 import { installButton, keepSaves, registerServiceWorker } from './pwa.js';
 
 const $ = (id) => document.getElementById(id);
@@ -24,7 +25,7 @@ const ALL = params.has('all') || location.hash === '#all';
 // ?scene=spire brings back the 3D spire behind it.
 const POND = params.get('scene') !== 'spire';
 const pond = POND ? new Pond(document.getElementById('pond')) : null;
-const inPond = () => !!pond && mode === 'drill' && activity?.kind === 'find';
+const inPond = () => !!pond && (mode === 'practice' || (mode === 'drill' && activity?.kind === 'find'));
 const STORE = 'stepwise.progress.v1';
 
 const synth = new Synth();
@@ -39,7 +40,8 @@ let sayTimer = 0;
 let promptTimer = 0;
 let gripTimer = 0; // a wrong chord grip, waiting to see if the hand settles on it
 let promptPending = false; // the ear game's next question has not sounded yet
-let mode = 'spire'; // 'spire', 'drill' for a keyboard mini-game, or 'world' for the village
+let mode = 'spire'; // 'spire', 'drill' for a keyboard mini-game, 'world' for the village, or 'practice'
+let practice = null; // the Practice in the practice room
 let viaDoor = false; // the game in play was entered through a village door
 let drill = null;
 let activity = null; // the map activity in play, if any
@@ -569,6 +571,7 @@ function resume() {
     if (L) return begin(L);
   }
   if (w?.mode === 'map') return showMap(w.key ? regionById(w.key) : null);
+  if (w?.mode === 'practice' && exerciseById(w.id)) return beginPractice(exerciseById(w.id), w.from);
   village.ready.then(() => showWorld(w?.mode === 'world' ? w.key : undefined));
 }
 
@@ -880,10 +883,11 @@ function showWorld(to = place ?? homePlace()) {
 // The Remember panel lists only the moves learned so far.
 function worldTips() {
   const moves = village.moves;
-  const tips = ['Play a stone\'s note to step onto it.', 'East: one step up the scale. West: one step down.'];
+  const tips = ['Walk with the arrow keys, or play a stone\'s note to step onto it.', 'East: one step up the scale. West: one step down.'];
   if (moves.has('3rd')) tips.push('North: a third up the keyboard. South: a third down. Every move keeps to the keyboard.');
   if (progress.resetSeen) tips.push('Out of keys? Play the note you stand on in another octave.');
-  if (moves.has('5th')) tips.push('Two north, over water: a 5th up. Two south: a 5th down.');
+  if (moves.has('5th')) tips.push('Two north, over water: a 5th up. Two south: a 5th down. A leap is always played.');
+  tips.push('<kbd>o</kbd> opens the practice room: runs to repeat, for points and new moves.');
   if (!village.namesShown()) tips.push('Only the note you stand on is named. <kbd>r</kbd> plays it; <kbd>v</kbd> names the rest.');
   if (Object.keys(progress.stars).some((id) => id.endsWith(':chord'))) tips.push('Hold a chord to open a chord gate.');
   tips.push('<kbd>c</kbd> records what you play, <kbd>p</kbd> plays it back and your ghost walks it. <kbd>m</kbd> is a metronome; <kbd>[</kbd> <kbd>]</kbd> set its speed. On a MIDI keyboard: the transport buttons, the first three pads, or the mod wheel up to record.');
@@ -942,6 +946,8 @@ function worldMoved(events = []) {
         saveProgress();
         worldTips();
       }
+    } else if (e.type === 'play-to-leap') {
+      say(`${DIR_WORD[e.dir]} is a leap: play it. ${e.midi != null ? `<b>${keyName(e.midi)}</b>, a 5th ${e.up ? 'up' : 'down'}.` : `Play the stone you stand on, then a 5th ${e.up ? 'up' : 'down'}.`}`);
     } else if (e.type === 'unlearned') {
       say(e.move === '5th' ? 'That stone is a leap away, and you have not learned to leap yet.' : 'You have not learned that move yet.', 'bad');
     } else if (e.type === 'learn') {
@@ -988,12 +994,12 @@ function chrome() {
     stopTunes();
   }
   document.body.classList.toggle('keys-on', !!region);
-  document.body.classList.toggle('drill-on', mode === 'drill');
+  document.body.classList.toggle('drill-on', mode === 'drill' || mode === 'practice');
   $('piano').hidden = !region;
   if (region) labelPiano();
-  $('prompt').hidden = mode !== 'drill';
-  $('lbl-moves').textContent = mode === 'drill' ? 'done' : 'moves';
-  $('lbl-falls').textContent = mode === 'drill' ? 'misses' : 'falls';
+  $('prompt').hidden = mode !== 'drill' && mode !== 'practice';
+  $('lbl-moves').textContent = mode === 'practice' ? 'clean reps' : mode === 'drill' ? 'done' : 'moves';
+  $('lbl-falls').textContent = mode === 'practice' ? 'points' : mode === 'drill' ? 'misses' : 'falls';
   piano.clear();
   held.clear();
   latched.clear();
@@ -1217,6 +1223,139 @@ function showRegionWin(e) {
   );
 }
 
+// ── the practice room ──
+// Runs to repeat until the hands know them (js/practice.js). Clean reps earn
+// points, and enough of them open the next run. Played in C for now, over
+// the pond: a crossing for every rep.
+let practiceFrom = null; // where to go back to: { mode: 'world', key } or null for the map
+let practiceMisses = 0; // wrong notes on the note asked for now
+const practiceStats = () => (progress.practice ??= {});
+const secs = (ms) => `${(ms / 1000).toFixed(1)} s`;
+
+function showPractice() {
+  if (mode !== 'practice') practiceFrom = mode === 'world' ? { mode: 'world', key: place } : null;
+  const stats = practiceStats();
+  const rows = EXERCISES.map((ex) => {
+    const st = stats[ex.id] ?? { reps: 0, points: 0, best: null };
+    const open = ALL || isOpenEx(ex, stats);
+    const need = ex.needs && !open ? `${stats[ex.needs.id]?.reps ?? 0} of ${ex.needs.reps} clean reps of ${exerciseById(ex.needs.id).title} to open` : '';
+    const tally = open ? `${st.reps} clean reps · ${st.points} points${st.best ? ` · best ${secs(st.best)}` : ''}` : need;
+    return `<button class="lvl" data-ex="${ex.id}" ${open ? '' : 'disabled'}><span class="t">${open ? '' : '🔒 '}${ex.title}</span><span class="c">${ex.about}<br><small>${tally}</small></span></button>`;
+  }).join('');
+  const first = EXERCISES.find((ex) => ALL || isOpenEx(ex, stats));
+  showCard(
+    `<p class="eyebrow">The practice room · ${totalPoints(stats)} points</p>
+     <h2>Runs to repeat</h2>
+     <p>Play a run until your hands know it. Each clean rep is a point, two if it was steady. A wrong note starts the rep again. Twenty clean reps open the next run.</p>
+     <div class="acts">${rows}</div>
+     <div class="row"><button data-go class="primary">Practise ${first.title} <kbd>Enter</kbd></button><button data-back>Back</button></div>`,
+    () => beginPractice(first),
+  );
+  for (const b of $('card-panel').querySelectorAll('[data-ex]')) {
+    b.onclick = () => {
+      $('card').hidden = true;
+      beginPractice(exerciseById(b.dataset.ex));
+    };
+  }
+  $('card-panel').querySelector('[data-back]').onclick = () => {
+    $('card').hidden = true;
+    if (mode !== 'practice') return;
+    leavePractice();
+  };
+}
+
+function beginPractice(ex, from = practiceFrom) {
+  practiceFrom = from;
+  mode = 'practice';
+  region = regionById('C');
+  activity = null;
+  viaDoor = false;
+  clearTimeout(winTimer);
+  clearTimeout(promptTimer);
+  practice = new Practice(ex, { tonic: region.tonic, names: region.names, stats: practiceStats() });
+  practiceMisses = 0;
+  playing = true;
+  $('card').hidden = true;
+  chrome();
+  document.documentElement.style.setProperty('--accent', regionAccent(region));
+  $('lvl-id').textContent = 'The practice room';
+  $('lvl-title').textContent = ex.title;
+  $('lvl-concept').textContent = ex.about;
+  $('par').textContent = '';
+  $('palette').innerHTML = '';
+  $('ruler').innerHTML = '';
+  $('tips').innerHTML = [
+    'Only clean reps count: a wrong note starts the rep again from its first note.',
+    'Keep it steady: a rep with even timing scores two points.',
+    'Start in any octave; after that, every note is on the real key.',
+    '<kbd>Backspace</kbd> starts the rep again. <kbd>o</kbd> picks another run. <kbd>Esc</kbd> leaves.',
+  ].map((t) => `<li>${t}</li>`).join('');
+  synth.drone(region.tonic, false);
+  if (pond) {
+    pond.setup(practice.total, 0);
+    pond.start();
+  }
+  say('');
+  saveWhere({ mode: 'practice', id: ex.id, from });
+  presentPractice();
+}
+
+function leavePractice() {
+  practice = null;
+  if (practiceFrom?.mode === 'world') return village.ready.then(() => showWorld(practiceFrom.key ?? undefined));
+  return showMap();
+}
+
+function presentPractice() {
+  const p = practice;
+  const w = p.want();
+  const names = p.degrees.map((d, i) => {
+    const n = p.nameOf(d);
+    return i === p.index ? `<b>${n}</b>` : i < p.index ? `<span class="done">${n}</span>` : n;
+  });
+  // Broken runs read in pairs.
+  const parts = p.ex.shape === 'broken' ? names.reduce((out, n, i) => (i % 2 ? out.push(`${out.pop()}-${n}`) : out.push(n), out), []) : [names.join('-')];
+  $('prompt-big').textContent = w.name;
+  $('prompt-sub').innerHTML = `${p.index === 0 ? `Start on ${w.name}, any octave` : `${w.up ? '↑' : '↓'} on the keyboard`} · ${parts.join('  ')}`;
+  $('moves').textContent = p.mine.reps;
+  $('falls').textContent = p.mine.points;
+  $('pips').innerHTML = Array.from({ length: p.total }, (_, i) => `<i class="${i < p.index ? 'on' : i === p.index ? 'now' : ''}"></i>`).join('');
+  piano.clearHints();
+  if (practiceMisses >= 2) piano.hint(w.midi == null ? { pcs: [w.pc] } : { midis: [w.midi] });
+  if (pond) pond.ask(w.name);
+}
+
+function applyPractice(events) {
+  for (const e of events) {
+    if (e.type === 'hit') {
+      piano.flash(e.midi, 'hit');
+      practiceMisses = 0;
+      if (pond) pond.go(e.index + 1);
+    } else if (e.type === 'miss') {
+      piano.flash(e.midi, 'miss');
+      synth.bump();
+      practiceMisses++;
+      const which = e.index === 0 ? `Start on ${e.name}.` : e.octave ? `Right note, wrong octave: the ${e.name} at <b>${keyName(e.want)}</b>.` : `That was ${nameIn(e.midi)}; ${e.name} was next.`;
+      say(`${which}${e.index > 0 ? ' The rep starts again.' : ''}`, 'bad');
+    } else if (e.type === 'broken') {
+      if (pond) pond.go(0, { missed: true });
+    } else if (e.type === 'rep') {
+      say(`Clean rep! <b>+${e.points}</b>${e.steady ? ' (steady)' : ''} · ${secs(e.ms)} · ${e.reps} clean rep${e.reps === 1 ? '' : 's'}`, 'good');
+      if (pond) {
+        pond.go(pond.total, { won: true });
+        clearTimeout(winTimer);
+        winTimer = setTimeout(() => mode === 'practice' && practice.index === 0 && pond.setup(practice.total, 0), 900);
+      }
+    } else if (e.type === 'open') {
+      const ex = exerciseById(e.id);
+      setTimeout(() => synth.win(homeNote(region.tonic)), 300);
+      say(`Twenty clean reps! <b>${ex.title}</b> is open in the practice room: <kbd>o</kbd> to pick it.`, 'good');
+    }
+  }
+  if (events.some((e) => e.type === 'rep')) saveProgress();
+  presentPractice();
+}
+
 // ── the map ──
 // Pass a key to open on its games, or null for the whole circle.
 function showMap(sel = region ?? mapRegion ?? REGIONS[0]) {
@@ -1336,6 +1475,10 @@ function noteOn(midi) {
     }
     village.held(allHeld());
     return;
+  }
+  if (mode === 'practice') {
+    synth.note(midi, { dur: 0.9 });
+    return applyPractice(practice.noteOn(midi, performance.now()));
   }
   if (mode === 'drill') {
     synth.note(midi, { dur: 0.9 });
@@ -1502,6 +1645,27 @@ window.addEventListener('keydown', (e) => {
       return worldTips();
     }
     if (key === 'Escape' || key === 'l') return showMap();
+    if (key === 'o') return showPractice();
+    const walk = { ArrowUp: 'n', ArrowDown: 's', ArrowLeft: 'w', ArrowRight: 'e' }[key];
+    if (walk) {
+      e.preventDefault();
+      return playing && village.walk(walk);
+    }
+    if (KEY_ROW[e.code] !== undefined) {
+      e.preventDefault();
+      if (!e.repeat) rowNote(KEY_ROW[e.code]);
+    }
+    return;
+  }
+  if (mode === 'practice') {
+    if (key === '?') return showHelp();
+    if (key === 'Escape') return leavePractice();
+    if (key === 'o') return showPractice();
+    if (key === 'Backspace') {
+      e.preventDefault();
+      practice.reset();
+      return presentPractice();
+    }
     if (KEY_ROW[e.code] !== undefined) {
       e.preventDefault();
       if (!e.repeat) rowNote(KEY_ROW[e.code]);
@@ -1582,6 +1746,7 @@ $('btn-names').onclick = () => {
 $('btn-restart').onclick = restart;
 $('btn-levels').onclick = () => showMap();
 $('btn-world').onclick = () => village.ready.then(() => showWorld());
+$('btn-practice').onclick = () => showPractice();
 $('btn-help').onclick = showHelp;
 // Browsers only start sound from a tap, click or key press on the page. Any
 // one of them anywhere does it, so a player on a MIDI keyboard needs only one.

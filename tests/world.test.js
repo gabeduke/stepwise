@@ -431,3 +431,32 @@ test('only the Meadow names the notes of the ways on; a level without the field 
   assert.deepEqual(named, ['C:Meadow']);
   for (const l of project.levels) assert.equal(!!l.fields.notes, placeOf(l) === 'C:Meadow');
 });
+
+test('arrow keys walk the land without a note, and let go of the hand; a leap still has to be played', () => {
+  const w = new World(C(), { moves: new Set(['step']) });
+  w.noteOn(60);
+  assert.equal(w.hand, 60);
+  const [step] = w.walk('e');
+  assert.equal(step.type, 'step');
+  assert.equal(step.walked, true);
+  assert.equal(w.here.name, 'D');
+  assert.equal(w.hand, null);
+  assert.deepEqual(w.walk('w').map((e) => e.type), ['step']);
+  // North is a 3rd, not learned yet.
+  const north = w.options(true).find((x) => x.dir === 'n' && !x.leap);
+  if (north) assert.equal(w.walk('n')[0].type, 'unlearned');
+
+  // Somewhere on the map a leap is the only way in some direction: walking it asks for the note.
+  const map = C();
+  const all = new World(map, { moves: new Set(['step', '3rd', '5th']) });
+  const spot = [...map.nodes.values()].find((n) => {
+    const dirs = n.next.filter((x) => x.leap).map((x) => x.dir);
+    return dirs.some((d) => !n.next.some((x) => x.dir === d && !x.leap));
+  });
+  assert.ok(spot, 'the village has a leap');
+  all.at = spot.id;
+  const dir = spot.next.find((x) => x.leap).dir;
+  const [e] = all.walk(dir);
+  assert.equal(e.type, 'play-to-leap');
+  assert.equal(all.at, spot.id);
+});

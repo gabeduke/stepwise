@@ -409,6 +409,28 @@ export class World {
     return events;
   }
 
+  // Walk one stone by arrow key or click, without playing. Land paths walk
+  // freely, by the moves learned so far; a leap over water or a gap still
+  // asks for its note. The hand lets go: the next note anchors it again.
+  walk(dir) {
+    const here = this.here;
+    const ways = this.options(true).filter((x) => x.dir === dir);
+    const o = ways.find((x) => !x.leap) ?? ways[0];
+    if (!o) return [{ type: 'bump', midi: null, dir }];
+    if (!this.moves.has(o.move)) return [{ type: 'unlearned', midi: null, move: o.move, dir }];
+    if (o.shut) return [{ type: 'blocked', midi: null, gate: o.node.id, dir }];
+    if (o.leap) return [{ type: 'play-to-leap', midi: o.midi, dir, move: o.move, node: o.node.id, up: o.semis > 0 }];
+    const first = !this.visited.has(o.node.id);
+    this.at = o.node.id;
+    this.hand = null;
+    this.visited.add(this.at);
+    const events = [{ type: 'step', from: here.id, to: o.node.id, dir, leap: false, move: o.move, midi: null, walked: true, first }];
+    if (o.node.kind === 'door') events.push({ type: 'enter', door: o.node.id, game: o.node.game });
+    if (o.node.kind === 'exit') events.push({ type: 'exit', to: o.node.to });
+    events.push(...this.lessons());
+    return events;
+  }
+
   // A talker beside you who teaches a move you do not know yet teaches it now.
   lessons() {
     const here = this.here;

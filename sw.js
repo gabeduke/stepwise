@@ -24,6 +24,7 @@ const SHELL = [
   'js/overworld.js',
   'js/piano.js',
   'js/pond.js',
+  'js/practice.js',
   'js/progression.js',
   'js/spells.js',
   'js/pwa.js',

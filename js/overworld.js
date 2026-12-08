@@ -124,6 +124,9 @@ export class Overworld {
         const n = nodes.get(e.node);
         this.fx.push({ kind: 'lunge', dx: (n.cx - this.world.here.cx) * 0.4, dy: (n.cy - this.world.here.cy) * 0.4, t0: this.now, dur: 240 });
         this.fx.push({ kind: 'emote', text: e.up ? '↑ higher' : '↓ lower', t0: this.now, dur: 900 });
+      } else if (e.type === 'play-to-leap') {
+        // Arrows walk the land; a leap is played: the stone's name over the player.
+        this.fx.push({ kind: 'emote', text: `♪ ${nodes.get(e.node).name}`, t0: this.now, dur: 1100 });
       } else if (e.type === 'unlearned') {
         this.fx.push({ kind: 'shake', t0: this.now, dur: 260 });
         this.fx.push({ kind: 'emote', text: '…', t0: this.now, dur: 700 });

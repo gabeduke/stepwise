@@ -155,9 +155,21 @@ export class Village {
 
   noteOn(midi) {
     if (!this.world || this.busy) return [];
-    const events = this.world.noteOn(midi);
-    const kinds = events.map((e) => e.type);
     this.synth.note(midi, { dur: 0.9 });
+    return this._after(this.world.noteOn(midi));
+  }
+
+  // Walk a stone by arrow key or click. The stone walked onto sounds softly,
+  // so the ear keeps up with the feet.
+  walk(dir) {
+    if (!this.world || this.busy) return [];
+    const events = this.world.walk(dir);
+    if (events.some((e) => e.type === 'step')) this.synth.note(60 + this.world.here.pc, { dur: 0.6, vel: 0.45 });
+    return this._after(events);
+  }
+
+  _after(events) {
+    const kinds = events.map((e) => e.type);
     if (['bump', 'blocked', 'wrong-way', 'unlearned'].some((k) => kinds.includes(k))) this.synth.bump();
     this.view.play(events);
     if (kinds.includes('learn')) this.hooks.learn?.([...this.moves]);

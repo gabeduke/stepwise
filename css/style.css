@@ -156,6 +156,8 @@ body.drill-on #palette, body.drill-on #cmd, body.keys-on #ruler-wrap { display: 
 }
 #prompt-big { font: 600 84px/1 var(--serif); color: var(--accent); min-height: 84px; }
 #prompt-sub { margin: 6px 0 9px; }
+#prompt-sub .done { opacity: .45; }
+.lvl:disabled { opacity: .55; cursor: default; }
 #pips { display: flex; gap: 5px; justify-content: center; }
 #pips i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, 0.18); }
 #pips i.on { background: var(--accent); }
