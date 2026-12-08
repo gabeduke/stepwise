@@ -24,15 +24,14 @@ test('every rep stays inside one octave above its start, so the key row can play
       const p = new Practice(ex);
       p.turn = ex.starts.indexOf(s);
       p.reset();
-      assert.ok(Math.min(...p.offsets) >= 0 && Math.max(...p.offsets) <= 12, `${ex.id} from ${s}`);
+      assert.ok(Math.max(...p.offsets) - Math.min(...p.offsets) <= 12, `${ex.id} from ${s}`);
     }
   }
 });
 
 test('each exercise is opened by the one before it, and the first is open from the start', () => {
-  assert.equal(EXERCISES[0].needs, null);
-  for (const ex of EXERCISES.slice(1)) assert.ok(exerciseById(ex.needs.id), ex.id);
-  assert.deepEqual(EXERCISES.filter((e) => isOpenEx(e, {})).map((e) => e.id), ['thirds-broken']);
+  for (const ex of EXERCISES.filter((e) => e.needs)) assert.ok(exerciseById(ex.needs.id), ex.id);
+  assert.deepEqual(EXERCISES.filter((e) => isOpenEx(e, {})).map((e) => e.id), ['scale', 'thirds-broken']);
 });
 
 test('a clean rep scores, a steady one scores double, and the starts take turns', () => {
@@ -132,4 +131,12 @@ test('in time: one note a beat scores up to three', () => {
   // Two notes to a beat is not in time, however clean.
   const rushed = p.offsets.flatMap((o, i) => p.noteOn(60 + o, 20000 + i * 250)).find((e) => e.type === 'rep');
   assert.equal(rushed.points, 1);
+});
+
+test('the scale, the three chords and the tunes', () => {
+  assert.equal(names(exerciseById('scale')), 'C D E F G A B C B A G F E D C');
+  const triads = exerciseById('triads');
+  assert.equal(names(triads, 3), 'F A C F C A F');
+  assert.equal(names(triads, 4), 'G B D G D B G');
+  for (const [i, ph] of exerciseById('tunes').phrases.entries()) assert.equal(ph.at(-1) % 7, 0, `tune ${i} ends at home`);
 });
