@@ -10,10 +10,10 @@
 //   stacked  one chain of the interval up from the start and back down:
 //            C-E-G-B-G-E-C, then D-F-A-C-A-F-D
 //   scale    up an octave a step at a time and back
-//   arpeggio a chord's notes up to its octave and back: C-E-G-C-G-E-C
 //   phrase   a short tune, given as scale degrees; reps take turns over them
 //
-// Every rep stays inside one octave, so the computer's key row can play it. The first note may be in any octave; every note after it
+// Every rep fits between middle C and the C above, so the computer's key row
+// can play it as heard. The first note may be in any octave; every note after it
 // is judged on the real key, because a 3rd up and a 6th down are different
 // moves for the hand.
 //
@@ -48,8 +48,15 @@ export const EXERCISES = [
     about: 'Pairs a 5th apart, up and back: C-G, D-A, E-B, F-C, then C-F, B-E, A-D, G-C.',
   },
   {
-    id: 'triads', title: 'I, IV and V broken', interval: 2, shape: 'arpeggio', starts: [0, 3, 4], needs: { id: 'fifths-broken', reps: 20 },
-    about: 'The three chords of C played a note at a time, up and back: C-E-G-C, then F-A-C-F, then G-B-D-G.',
+    id: 'triads', title: 'I, IV and V broken', shape: 'phrase', needs: { id: 'fifths-broken', reps: 20 },
+    // Close together, as a hand plays them without moving: I, IV over the
+    // same C, V a step up.
+    phrases: [
+      [0, 2, 4, 7, 4, 2, 0],
+      [0, 3, 5, 7, 5, 3, 0],
+      [1, 4, 6, 4, 1],
+    ],
+    about: 'The three chords of C a note at a time, the hand kept still: C-E-G-C, C-F-A-C, D-G-B.',
   },
   {
     id: 'tunes', title: 'Little tunes', shape: 'phrase', needs: { id: 'scale', reps: 10 },
@@ -79,8 +86,6 @@ export function degreesOf(ex, start = ex.starts[0]) {
   } else if (ex.shape === 'scale') {
     for (let d = 0; d <= 7; d++) out.push(start + d);
     for (let d = 6; d >= 0; d--) out.push(start + d);
-  } else if (ex.shape === 'arpeggio') {
-    out.push(start, start + 2, start + 4, start + 7, start + 4, start + 2, start);
   } else if (ex.shape === 'phrase') {
     out.push(...ex.phrases[start]);
   } else if (ex.shape === 'stacked') {
@@ -169,10 +174,14 @@ export class Practice {
     return this.names ? this.names[mod7(deg)] : null;
   }
 
-  // The first key of the rep: where the player started it, or else the
-  // key it is heard from.
+  // The first key of the rep: where the player started it, or else the key
+  // that puts the whole rep in the octave from `base` (middle C).
   get root() {
-    return this.anchor ?? this.base + mod12(this.tonic + semisOf(this.degrees[0]) - this.base);
+    if (this.anchor != null) return this.anchor;
+    let r = this.base + mod12(this.tonic + semisOf(this.degrees[0]) - this.base);
+    while (r + Math.min(...this.offsets) < this.base) r += 12;
+    while (r + Math.max(...this.offsets) > this.base + 12 && r + Math.min(...this.offsets) - 12 >= this.base) r -= 12;
+    return r;
   }
 
   // What to play next: its name, and its key once the rep has started.

@@ -31,6 +31,7 @@ function loadImage(url) {
 export class Overworld {
   constructor(canvas) {
     this.canvas = canvas;
+    this.reread = new Set(); // speakers asked to say it again (Enter), until the next step
     this.ctx = canvas.getContext('2d');
     this.images = {};
     this.world = null;
@@ -106,10 +107,19 @@ export class Overworld {
     this.frame(this.now + 16);
   }
 
+  // Say again what the speaker beside the player said before.
+  rereadHere() {
+    const talk = this.world?.talk();
+    if (!talk) return false;
+    this.reread.add(talk.kind === 'thing' && this.world.done.has(talk.from) ? `${talk.from}:done` : talk.from);
+    return true;
+  }
+
   play(events) {
     const nodes = this.world.map.nodes;
     for (const e of events) {
       if (e.type === 'step') {
+        this.reread.clear();
         this.hops.push({ from: nodes.get(e.from), to: nodes.get(e.to), leap: !!e.leap, t0: null });
         this._fogTarget();
       } else if (e.type === 'bump') {
@@ -587,10 +597,12 @@ export class Overworld {
         const doors = [...map.nodes.values()].filter((n) => n.kind === 'door' && inView(n.cx, n.cy)).map((n) => ({ cx: n.cx, cy: n.cy - 1 }));
         const avoid = [world.here, ...world.options().map((o) => o.node), ...doors];
         // Words read on an earlier visit are not said again: a small mark stays.
-        if (talk.kind !== 'gate' && this.readBefore?.has(talk.from)) this._pill('…', from.cx, from.cy, { scale: 0.6, oy: -T * 0.7, bg: '#fffdf6', fg: '#1d2a24' });
+        // Enter or Space reads them again, until the player moves on.
+        const key = talk.kind === 'thing' && world.done.has(talk.from) ? `${talk.from}:done` : talk.from;
+        if (talk.kind !== 'gate' && this.isRead?.(key) && !this.reread.has(key)) this._pill('… ⏎', from.cx, from.cy, { scale: 0.6, oy: -T * 0.7, bg: '#fffdf6', fg: '#1d2a24' });
         else {
           this._bubble(talk.text, from.cx, from.cy - (talk.kind === 'gate' && !below ? 0.75 : 0), below, avoid);
-          this.onRead?.(talk.from);
+          this.onRead?.(key);
         }
       }
     }

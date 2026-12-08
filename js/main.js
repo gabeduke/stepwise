@@ -42,6 +42,8 @@ let gripTimer = 0; // a wrong chord grip, waiting to see if the hand settles on 
 let promptPending = false; // the ear game's next question has not sounded yet
 let mode = 'spire'; // 'spire', 'drill' for a keyboard mini-game, 'world' for the village, or 'practice'
 let practice = null; // the Practice in the practice room
+let levelFirst = false; // this spire is met for the first time: its intro and tips show
+let drillWordy = false; // this game is met for the first time: its prompts say more
 let viaDoor = false; // the game in play was entered through a village door
 let drill = null;
 let activity = null; // the map activity in play, if any
@@ -95,7 +97,7 @@ function shiftRow(by) {
   rowShift = next;
   markRow();
   if (labelKind === 'laptop') labelPiano();
-  say(firstTime('say:row') ? `The <kbd>A</kbd> row now plays ${['C3 to C4', 'C4 to C5', 'C5 to C6'][rowShift / 12 + 1]}, marked under the piano. <kbd>z</kbd> and <kbd>x</kbd> move it.` : ['C3', 'C4', 'C5'][rowShift / 12 + 1]);
+  say(once('say:row') ? `The <kbd>A</kbd> row now plays ${['C3 to C4', 'C4 to C5', 'C5 to C6'][rowShift / 12 + 1]}, marked under the piano. <kbd>z</kbd> and <kbd>x</kbd> move it.` : ['C3', 'C4', 'C5'][rowShift / 12 + 1]);
 }
 const piano = new Piano($('piano'), {
   onDown: tapDown,
@@ -333,15 +335,30 @@ function loadProgress() {
   }
 }
 const progress = loadProgress();
-// Help is said once. A tip, intro or message with an id shows on the visit it
-// is first met, stays for that visit, and after that lives only behind `?`.
+// Help is said once, and after that lives only behind `?`. once(id) is true
+// the first time ever. firstTime(id) is for the Remember panel: true the
+// first time, and for the rest of that visit, so the panel does not empty
+// itself while it is being read.
+//
+// A save from before this (stars or a world, no `seen`) has read the intros,
+// signs and long messages already; only tips new since then are shown to it.
+const NEW_TIPS = new Set(['tip:walk', 'tip:practice']);
+if (!progress.seen && (Object.keys(progress.stars).length || progress.world)) progress.seen = { veteran: 1 };
 const shownNow = new Set();
-function firstTime(id) {
-  if (shownNow.has(id)) return true;
-  if (progress.seen?.[id]) return false;
-  shownNow.add(id);
+function seenBefore(id) {
+  if (progress.seen?.[id]) return true;
+  return !!progress.seen?.veteran && !NEW_TIPS.has(id) && /^(intro|tips|talk|say|tip):/.test(id);
+}
+function once(id) {
+  if (seenBefore(id)) return false;
   (progress.seen ??= {})[id] = 1;
   saveProgress();
+  return true;
+}
+function firstTime(id) {
+  if (shownNow.has(id)) return true;
+  if (!once(id)) return false;
+  shownNow.add(id);
   return true;
 }
 const freshList = (items) => items.filter(([id]) => firstTime(id)).map(([, text]) => text);
@@ -402,7 +419,7 @@ function buildHud() {
   $('lvl-title').textContent = level.title;
   $('lvl-concept').textContent = level.concept;
   $('par').textContent = ` / par ${level.par}`;
-  $('tips').innerHTML = firstTime(`tips:${level.id}`) ? level.tips.map((t) => `<li>${t}</li>`).join('') : '';
+  $('tips').innerHTML = levelFirst ? level.tips.map((t) => `<li>${t}</li>`).join('') : '';
 
   const verbs = [...level.verbs].sort((a, b) => a - b);
   $('palette').classList.toggle('many', verbs.length > 7);
@@ -488,7 +505,7 @@ function apply(events) {
       const from = level.base + e.index;
       clearTimeout(echoTimer);
       echoTimer = setTimeout(() => synth.echo(from, from + e.semis), landed ? 700 : 0);
-      say(firstTime('say:echo') ? 'The echo stone sings. Leap the interval you hear. <kbd>r</kbd> to hear it again.' : '♪ <kbd>r</kbd>');
+      say(once('say:echo') ? 'The echo stone sings. Leap the interval you hear. <kbd>r</kbd> to hear it again.' : '♪ <kbd>r</kbd>');
     } else if (e.type === 'listen') {
       if (e.notes.length > 1) synth.scale(e.notes);
       else synth.note(e.notes[0]);
@@ -535,7 +552,7 @@ function showTitle() {
     `<p class="eyebrow">A music theory adventure</p>
      <h2 class="logo">Stepwise</h2>
      ${welcome}
-     ${back ? '' : '<p class="fine">Best with sound on. Play with'} a MIDI keyboard, the piano on screen, or the <kbd>A</kbd> row of your keyboard. With a MIDI keyboard, click or press a key here once first: browsers will not start sound from a MIDI note.</p>'}
+     ${back ? '' : '<p class="fine">Best with sound on. Play with a MIDI keyboard, the piano on screen, or the <kbd>A</kbd> row of your keyboard. With a MIDI keyboard, click or press a key here once first: browsers will not start sound from a MIDI note.</p>'}
      <div class="row"><button data-go class="primary">${back ? 'Continue' : 'Begin'} <kbd>Enter</kbd></button>${back ? '<button data-do="startOver">Start over</button>' : ''}</div>`,
     () => {
       synth.unlock();
@@ -748,13 +765,14 @@ function begin(L, skipIntro = false) {
   clearTimeout(promptTimer);
   promptPending = false;
   playing = false;
+  levelFirst = !skipIntro && once(`intro:${L.id}`);
   chrome();
   view.setLevel(level, game);
   buildHud();
   say('');
   synth.drone(null);
   if (index >= 0 || region) saveWhere({ mode: 'spire', id: L.id });
-  if (!skipIntro && firstTime(`intro:${L.id}`)) return showIntro();
+  if (!skipIntro && levelFirst) return showIntro();
   playing = true;
   if (!skipIntro) synth.drone(level.dronePc, !!level.minor);
   if (level.tiles[game.pos].echo) apply(game.listen());
@@ -822,8 +840,8 @@ const village = new Village($('world'), {
 
 // What signs and villagers say is said once: on a later visit they show a
 // small mark instead.
-village.view.readBefore = new Set(Object.keys(progress.seen ?? {}).filter((k) => k.startsWith('talk:')).map((k) => k.slice(5)));
-village.view.onRead = (id) => shownNow.has(`talk:${id}`) || firstTime(`talk:${id}`);
+village.view.isRead = (id) => !shownNow.has(`talk:${id}`) && seenBefore(`talk:${id}`);
+village.view.onRead = (id) => firstTime(`talk:${id}`);
 
 // Speech bubbles in the village keep clear of the Remember panel.
 village.view.cover = () => {
@@ -953,7 +971,7 @@ function worldMoved(events = []) {
   const s = village.state();
   $('lvl-concept').textContent = `Standing on ${s.at.note}${s.hand != null ? ` (${keyName(s.hand)})` : ''} · ${s.wins} of 5 games won`;
   for (const e of events) {
-    if (e.type === 'wrong-way' && !firstTime('say:wrong-way')) {
+    if (e.type === 'wrong-way' && !once('say:wrong-way')) {
       if (e.want >= piano.low && e.want <= piano.high) piano.flash(e.want, 'hit');
       say('');
     } else if (e.type === 'wrong-way') {
@@ -967,7 +985,7 @@ function worldMoved(events = []) {
         say(`${head}, and that ${nameIn(e.want)} is off the keys. Move your hand first: play <b>${keyName(to)}</b>, the note you stand on, an octave ${to > s.hand ? 'up' : 'down'}.`, 'bad');
       }
     } else if (e.type === 'reset') {
-      say(firstTime('say:reset') ? `Your hand moves to ${keyName(e.midi)}. You stay where you are.` : keyName(e.midi));
+      say(once('say:reset') ? `Your hand moves to ${keyName(e.midi)}. You stay where you are.` : keyName(e.midi));
       if (!progress.resetSeen) {
         progress.resetSeen = true;
         saveProgress();
@@ -975,7 +993,7 @@ function worldMoved(events = []) {
       }
     } else if (e.type === 'play-to-leap') {
       if (e.midi != null) piano.flash(e.midi, 'hit');
-      if (!firstTime('say:leap')) say(e.midi != null ? `♪ <b>${keyName(e.midi)}</b>` : '♪');
+      if (!once('say:leap')) say(e.midi != null ? `♪ <b>${keyName(e.midi)}</b>` : '♪');
       else say(`${DIR_WORD[e.dir]} is a leap: play it. ${e.midi != null ? `<b>${keyName(e.midi)}</b>, a 5th ${e.up ? 'up' : 'down'}.` : `Play the stone you stand on, then a 5th ${e.up ? 'up' : 'down'}.`}`);
     } else if (e.type === 'unlearned') {
       say(e.move === '5th' ? 'That stone is a leap away, and you have not learned to leap yet.' : 'You have not learned that move yet.', 'bad');
@@ -1068,7 +1086,8 @@ function beginDrill(a, skipIntro = false, snap = null) {
   $('lvl-title').textContent = a.title;
   $('lvl-concept').textContent = a.concept;
   $('par').textContent = '';
-  const first = firstTime(`intro:${a.id}`);
+  const first = snap ? false : once(`intro:${a.id}`);
+  drillWordy = first;
   $('tips').innerHTML = first ? a.tips.map((t) => `<li>${t}</li>`).join('') : '';
   $('palette').innerHTML = '';
   $('ruler').innerHTML = '';
@@ -1123,7 +1142,7 @@ function present(p) {
   const sub = $('prompt-sub');
   piano.clearHints();
   // The words under the prompt are for the visit the game is met; after that, the prompt alone.
-  const wordy = shownNow.has(`intro:${activity.id}`);
+  const wordy = drillWordy;
   if (p.kind === 'find') {
     big.textContent = p.name;
     sub.textContent = wordy ? 'Play this note, in any octave' : '';
@@ -1150,7 +1169,7 @@ function applyDrill(events) {
       for (const m of notes) piano.flash(m, 'hit');
       // Right note, another octave: it counts, and the next key along is named.
       if (e.jump != null) piano.flash(e.jump, 'hit');
-      say(e.jump != null && firstTime('say:run-jump') ? `Right note, but the scale goes along the keyboard: <b>${keyName(e.jump)}</b> was the next key ${e.index <= 7 ? 'up' : 'down'}.` : '');
+      say(e.jump != null && once('say:run-jump') ? `Right note, but the scale goes along the keyboard: <b>${keyName(e.jump)}</b> was the next key ${e.index <= 7 ? 'up' : 'down'}.` : '');
       for (const m of latched) piano.setDown(m, held.has(m));
       latched.clear();
     } else if (e.type === 'miss') {
@@ -1719,6 +1738,10 @@ window.addEventListener('keydown', (e) => {
     }
     if (key === 'Escape' || key === 'l') return showMap();
     if (key === 'o') return showPractice();
+    if (key === 'Enter' || key === ' ') {
+      e.preventDefault();
+      return village.view.rereadHere();
+    }
     const walk = { ArrowUp: 'n', ArrowDown: 's', ArrowLeft: 'w', ArrowRight: 'e' }[key];
     if (walk) {
       e.preventDefault();

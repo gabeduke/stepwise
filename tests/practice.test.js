@@ -18,13 +18,14 @@ test('the exercises are the runs asked for', () => {
   assert.equal(names(exerciseById('fifths-broken')), 'C G D A E B F C C F B E A D G C');
 });
 
-test('every rep stays inside one octave above its start, so the key row can play it', () => {
+test('every rep is heard between middle C and the C above, where the key row plays', () => {
   for (const ex of EXERCISES) {
     for (const s of ex.starts) {
       const p = new Practice(ex);
       p.turn = ex.starts.indexOf(s);
       p.reset();
-      assert.ok(Math.max(...p.offsets) - Math.min(...p.offsets) <= 12, `${ex.id} from ${s}`);
+      const keys = p.offsets.map((o) => p.root + o);
+      assert.ok(Math.min(...keys) >= 60 && Math.max(...keys) <= 72, `${ex.id} from ${s}: ${keys}`);
     }
   }
 });
@@ -136,7 +137,7 @@ test('in time: one note a beat scores up to three', () => {
 test('the scale, the three chords and the tunes', () => {
   assert.equal(names(exerciseById('scale')), 'C D E F G A B C B A G F E D C');
   const triads = exerciseById('triads');
-  assert.equal(names(triads, 3), 'F A C F C A F');
-  assert.equal(names(triads, 4), 'G B D G D B G');
+  assert.equal(names(triads, 1), 'C F A C A F C');
+  assert.equal(names(triads, 2), 'D G B G D');
   for (const [i, ph] of exerciseById('tunes').phrases.entries()) assert.equal(ph.at(-1) % 7, 0, `tune ${i} ends at home`);
 });
