@@ -747,6 +747,10 @@ function begin(L, skipIntro = false) {
 }
 
 function restart() {
+  if (mode === 'practice') {
+    practice.reset();
+    return presentPractice();
+  }
   if (!level) return;
   if (mode === 'drill') return restartDrill();
   clearTimeout(echoTimer);
@@ -1280,7 +1284,7 @@ function beginPractice(ex, from = practiceFrom) {
   document.documentElement.style.setProperty('--accent', regionAccent(region));
   $('lvl-id').textContent = 'The practice room';
   $('lvl-title').textContent = ex.title;
-  $('lvl-concept').textContent = ex.about;
+  $('lvl-concept').textContent = '';
   $('par').textContent = '';
   $('palette').innerHTML = '';
   $('ruler').innerHTML = '';
@@ -1288,6 +1292,7 @@ function beginPractice(ex, from = practiceFrom) {
     'Only clean reps count: a wrong note starts the rep again from its first note.',
     'Keep it steady: a rep with even timing scores two points.',
     'Start in any octave; after that, every note is on the real key.',
+    '<kbd>r</kbd> plays the run for you to hear.',
     '<kbd>Backspace</kbd> starts the rep again. <kbd>o</kbd> picks another run. <kbd>Esc</kbd> leaves.',
   ].map((t) => `<li>${t}</li>`).join('');
   synth.drone(region.tonic, false);
@@ -1298,6 +1303,13 @@ function beginPractice(ex, from = practiceFrom) {
   say('');
   saveWhere({ mode: 'practice', id: ex.id, from });
   presentPractice();
+}
+
+// Play the whole run, from where the rep started (or from middle C's octave).
+function hearPractice() {
+  const p = practice;
+  const base = p.anchor ?? 60 + p.want().pc; // no anchor means the rep has not started
+  synth.scale(p.offsets.map((o) => base + o), { gap: 0.28 });
 }
 
 function leavePractice() {
@@ -1659,6 +1671,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (mode === 'practice') {
     if (key === '?') return showHelp();
+    if (key === 'r') return hearPractice();
     if (key === 'Escape') return leavePractice();
     if (key === 'o') return showPractice();
     if (key === 'Backspace') {
@@ -1735,7 +1748,7 @@ $('palette').addEventListener('click', (e) => {
   apply(game.move(Number(b.dataset.semis) * dir));
 });
 
-$('btn-listen').onclick = () => playing && (mode === 'world' ? village.listen() : mode === 'drill' ? present(drill.promptEvent()) : apply(game.listen()));
+$('btn-listen').onclick = () => playing && (mode === 'practice' ? hearPractice() : mode === 'world' ? village.listen() : mode === 'drill' ? present(drill.promptEvent()) : apply(game.listen()));
 $('btn-rec').onclick = () => playing && mode === 'world' && toggleRecord();
 $('btn-replay').onclick = () => playing && mode === 'world' && toggleReplay();
 $('btn-beat').onclick = () => playing && mode === 'world' && toggleBeat();
