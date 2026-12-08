@@ -66,9 +66,9 @@ function build(key, slot) {
   region.activities = [
     {
       id: `${id}:find`, kind: 'find', title: 'Find the Note', concept: `Where each note of ${name} lives`, drill: drill('find', 8),
-      intro: [`A note of <b>${name}</b> is named. Play it, in any octave.`, accidentals.length ? `This key has ${SIGNATURE[slot]}: ${black}.` : 'C major is the white keys, and nothing else.'],
+      intro: [`A note of <b>${name}</b> is named. Play it, in any octave. The notes you find make a tune: listen for it at the end.`, accidentals.length ? `This key has ${SIGNATURE[slot]}: ${black}.` : 'C major is the white keys, and nothing else.'],
       tips: [`${name}: ${spelled}.`, 'Any octave counts.'],
-      outro: `Those seven notes are all of ${name}: ${names.join(' ')}.`,
+      outro: `That tune used all seven notes of ${name}, and came home to ${key}: ${names.join(' ')}.`,
     },
     {
       id: `${id}:run`, kind: 'run', title: 'Scale Run', concept: `${name}, up and back down`, drill: drill('run', 15),

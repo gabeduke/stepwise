@@ -16,6 +16,16 @@
 
 import { mod12 } from './theory.js';
 
+// Tunes for Find the Note, as scale degrees (7 is the keynote above): the
+// first seven are every note of the key once, the last is home.
+export const FIND_TUNES = [
+  [4, 5, 6, 7, 3, 2, 1, 0],
+  [0, 2, 4, 6, 5, 3, 1, 0],
+  [7, 6, 5, 4, 2, 3, 1, 0],
+  [4, 2, 0, 1, 3, 5, 6, 7],
+  [0, 4, 3, 5, 6, 1, 2, 0],
+];
+
 const pick = (list, rng) => list[Math.min(list.length - 1, Math.floor(rng() * list.length))];
 
 export class Drill {
@@ -35,11 +45,16 @@ export class Drill {
     this.settling = false; // chord: three or more notes are down and already judged
     this.wrong = null; // chord: a wrong grip waiting to see if the hand settles on it
     this.last = null; // run: the key last played right, to see if the next goes along
+    this.tune = null; // find: the tune's scale degrees, when the notes make one
     if (kind === 'find' || kind === 'ear') {
       this.targets = [];
-      // Find the Note asks for every note of the key once, in a shuffled
-      // order, before any comes round again.
-      if (kind === 'find') {
+      // Find the Note asks for every note of the key once before any comes
+      // round again, and the notes found make a tune that ends at home. With
+      // another number of rounds, a shuffle.
+      if (kind === 'find' && rounds === 8) {
+        this.tune = pick(FIND_TUNES, this.rng);
+        this.targets.push(...this.tune.map((d) => scale[d % 7]));
+      } else if (kind === 'find') {
         const all = [...scale];
         for (let i = all.length - 1; i > 0; i--) {
           const j = Math.floor(this.rng() * (i + 1));
@@ -191,7 +206,7 @@ export class Drill {
   snapshot() {
     const { kind } = this.spec;
     const asks = kind === 'find' || kind === 'ear';
-    return { index: this.index, misses: this.misses, stepMisses: this.stepMisses, ...(asks ? { asks: this.targets.map((t) => t.pc) } : {}) };
+    return { index: this.index, misses: this.misses, stepMisses: this.stepMisses, ...(asks ? { asks: this.targets.map((t) => t.pc) } : {}), ...(this.tune ? { tune: this.tune } : {}) };
   }
 
   // Pick up a snapshot again. Returns false, changing nothing, if it does not fit this game.
@@ -206,6 +221,7 @@ export class Drill {
     }
     if (snap.index >= targets.length) return false;
     this.targets = targets;
+    this.tune = Array.isArray(snap.tune) && snap.tune.length === targets.length && snap.tune.every((d, i) => scale[d % 7] === targets[i]) ? snap.tune : null;
     this.index = snap.index;
     this.misses = snap.misses | 0;
     this.stepMisses = snap.stepMisses | 0;

@@ -1200,8 +1200,16 @@ function applyDrill(events) {
       // The last question is answered: nothing is asked behind the results.
       $('prompt-big').textContent = '✓';
       $('prompt-sub').textContent = `${drill.total} of ${drill.total}.`;
-      setTimeout(() => synth.win(homeNote(region.tonic)), 380);
-      winTimer = setTimeout(() => showRegionWin(e), 1300);
+      if (drill.tune) {
+        // The notes found were a tune: it plays back, then the win.
+        const home = homeNote(region.tonic);
+        const tune = drill.tune.map((d) => home + STAIR[d % 7] + 12 * Math.floor(d / 7));
+        setTimeout(() => synth.scale(tune, { gap: 0.32 }), 450);
+        winTimer = setTimeout(() => showRegionWin(e), 450 + tune.length * 320 + 700);
+      } else {
+        setTimeout(() => synth.win(homeNote(region.tonic)), 380);
+        winTimer = setTimeout(() => showRegionWin(e), 1300);
+      }
     }
   }
   climbDrill(events.some((e) => e.type === 'win'), events.some((e) => e.type === 'miss'));

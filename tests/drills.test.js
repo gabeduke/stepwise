@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Drill } from '../js/drills.js';
+import { Drill, FIND_TUNES } from '../js/drills.js';
 import { Game, solve, tokenSemis } from '../js/game.js';
 import { REGIONS, activityById, homeMidi, isCleared, isOpen, neighbours, regionById, regionByPc } from '../js/regions.js';
 import { mod12, spellMajor } from '../js/theory.js';
@@ -331,4 +331,18 @@ test('run: a note in another octave counts, but says which key goes along the ke
   assert.equal(jumped.type, 'hit');
   assert.equal(jumped.jump, 64);
   assert.equal(d.noteOn(77)[0].jump, undefined, 'and from E5 the F above it goes along');
+});
+
+test('find: the notes found make a tune that ends at home, and a saved game keeps it', () => {
+  for (const t of FIND_TUNES) {
+    assert.equal(t.length, 8);
+    assert.deepEqual(t.slice(0, 7).map((d) => d % 7).sort(), [0, 1, 2, 3, 4, 5, 6]);
+    assert.equal(t[7] % 7, 0, 'it ends at home');
+  }
+  const d = drillOf('C:find', 4);
+  assert.ok(FIND_TUNES.includes(d.tune));
+  assert.deepEqual(d.targets.map((x) => x.name), d.tune.map((x) => 'CDEFGAB'[x % 7]));
+  const again = drillOf('C:find', 99);
+  assert.equal(again.restore(d.snapshot()), true);
+  assert.deepEqual(again.tune, d.tune);
 });
