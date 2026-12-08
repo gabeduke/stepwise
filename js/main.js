@@ -342,12 +342,15 @@ const progress = loadProgress();
 //
 // A save from before this (stars or a world, no `seen`) has read the intros,
 // signs and long messages already; only tips new since then are shown to it.
-const NEW_TIPS = new Set(['tip:walk', 'tip:practice']);
+const NEW_TIPS = new Set(['tip:walk', 'tip:practice', 'say:leap']);
 if (!progress.seen && (Object.keys(progress.stars).length || progress.world)) progress.seen = { veteran: 1 };
 const shownNow = new Set();
 function seenBefore(id) {
   if (progress.seen?.[id]) return true;
-  return !!progress.seen?.veteran && !NEW_TIPS.has(id) && /^(intro|tips|talk|say|tip):/.test(id);
+  if (!progress.seen?.veteran || NEW_TIPS.has(id)) return false;
+  // A game's intro was read if the game has been won; a spire's id is its level's.
+  if (id.startsWith('intro:')) return progress.stars[id.slice(6)] > 0;
+  return /^(talk|say|tip):/.test(id);
 }
 function once(id) {
   if (seenBefore(id)) return false;
@@ -1369,7 +1372,6 @@ function setPracticeMode(how) {
 function leavePractice() {
   clearTimeout(listenTimer);
   toggleBeat(false);
-  practice = null;
   if (practiceFrom?.mode === 'world') return village.ready.then(() => showWorld(practiceFrom.key ?? undefined));
   return showMap();
 }

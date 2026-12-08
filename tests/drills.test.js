@@ -93,16 +93,19 @@ test('find: the named note wins in any octave, a wrong note is a miss', () => {
   assert.equal(d.index, 0, 'a miss on the first round loses nothing');
 });
 
-test('find: a miss loses a round, but the question stands and the game is as long', () => {
+test('find: a miss loses a round and the note before is asked again, so the tune keeps its order', () => {
   const d = drillOf('C:find', 7);
   const pcOf = (name) => regionById('C').scale.find((n) => n.name === name).pc;
   for (let i = 0; i < 3; i++) d.noteOn(at(pcOf(d.promptEvent().name)));
   const asked = d.promptEvent().name;
   const events = d.noteOn(at(pcOf(asked) + 1));
-  assert.deepEqual(types(events), ['miss', 'back']);
+  assert.deepEqual(types(events), ['miss', 'back', 'prompt']);
   assert.equal(d.index, 2);
   assert.equal(d.total, 8);
-  assert.equal(d.promptEvent().name, asked, 'the same note is still asked for');
+  // The notes make a tune, so it keeps its order: the note before is asked again.
+  assert.equal(d.promptEvent().name, d.tune.map((x) => 'CDEFGAB'[x % 7])[2]);
+  assert.equal(d.targets[7].name, 'CDEFGAB'[d.tune[7] % 7], 'the tune still ends where it did');
+  void asked;
   assert.equal(d.misses, 1);
   for (let i = 0; i < 20 && !d.won; i++) d.noteOn(at(pcOf(d.promptEvent().name)));
   assert.equal(d.won, true);

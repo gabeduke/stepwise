@@ -191,9 +191,10 @@ export class Drill {
     const { kind } = this.spec;
     this.index--;
     events.push({ type: 'back', index: this.index });
-    if (kind === 'find' || kind === 'ear') {
+    if ((kind === 'find' && !this.tune) || kind === 'ear') {
       // The question stands: the round just won is dropped, and a new one
-      // waits at the end, so the game is as long as before.
+      // waits at the end, so the game is as long as before. (A tune keeps its
+      // order: like the run, the note before is played again.)
       this.targets.splice(this.index, 1);
       this.targets.push(this._fresh(this.targets[this.targets.length - 1]));
     } else {
