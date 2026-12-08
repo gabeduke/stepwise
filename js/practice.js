@@ -15,12 +15,12 @@
 // is judged on the real key, because a 3rd up and a 6th down are different
 // moves for the hand.
 //
-// Only clean reps count. A wrong note breaks the rep and it starts again from
-// its first note. A clean rep scores a point, and one more if it was steady:
-// no gap between notes much longer or shorter than the rest. Idle time earns
-// nothing. Enough clean reps of one exercise open the next.
+// Only clean reps count, and idle time earns nothing. Enough clean reps of
+// one exercise open the next. How a rep is played and scored is its mode
+// (below). A rep is steady when no gap between notes is much longer or
+// shorter than the rest.
 //
-// Events: hit, miss, broken, rep, open.
+// Events: hit, miss, broken (loop, time), again and listen (echo), rep, open.
 
 import { mod12, scaleOffsets } from './theory.js';
 
@@ -73,14 +73,39 @@ export function steady(times) {
   return mid > 0 && gaps.every((g) => g >= mid * 0.6 && g <= mid * 1.6);
 }
 
+// Four ways to play the same run, from easiest in:
+//
+//   follow   the next key is lit; a wrong note waits for the right one. No
+//            points: this is how a run is first learned, without words.
+//   loop     nothing is lit; a wrong note starts the rep again. 1 point a
+//            clean rep, 2 if steady.
+//   echo     the run is heard four notes at a time and played back by ear;
+//            a wrong note plays the four again. 2 points a clean rep.
+//   time     against the metronome, one note a beat. A wrong note starts the
+//            rep again; 1 point a clean rep, 2 if most notes land on the beat,
+//            3 if all do.
+//
+// Clean reps in loop, echo and time count towards opening the next run.
+export const MODES = [
+  { id: 'follow', title: 'Follow', about: 'The next key is lit.' },
+  { id: 'loop', title: 'Loop', about: 'From memory. A slip starts again.' },
+  { id: 'echo', title: 'Echo', about: 'Hear four notes, play them back.' },
+  { id: 'time', title: 'In time', about: 'One note a beat, with the metronome.' },
+];
+export const CHUNK = 4; // notes heard at a time in echo
+
 export class Practice {
   // stats: the store for every exercise, { [id]: { reps, points, best } },
-  // updated in place so the caller can save it.
-  constructor(ex, { tonic = 0, names = null, stats = {} } = {}) {
+  // updated in place so the caller can save it. base: the key a run is heard
+  // from before the player has played (echo).
+  constructor(ex, { tonic = 0, names = null, stats = {}, mode = 'loop', base = 60 } = {}) {
     this.ex = ex;
     this.tonic = tonic;
     this.names = names; // the key's seven note names, for prompts
     this.stats = stats;
+    this.mode = mode;
+    this.base = base;
+    this.beat = null; // { t0, ms } in time mode: the metronome's grid
     this.turn = 0; // which of the exercise's starts this rep is on
     this.reset();
   }
@@ -100,6 +125,9 @@ export class Practice {
     this.index = 0;
     this.anchor = null;
     this.times = [];
+    this.clean = true;
+    this.onBeat = 0;
+    this.lastBeat = null;
   }
 
   get total() {
@@ -108,6 +136,12 @@ export class Practice {
 
   nameOf(deg) {
     return this.names ? this.names[mod7(deg)] : null;
+  }
+
+  // The first key of the rep: where the player started it, or else the
+  // key it is heard from.
+  get root() {
+    return this.anchor ?? this.base + mod12(this.tonic + semisOf(this.degrees[0]) - this.base);
   }
 
   // What to play next: its name, and its key once the rep has started.
@@ -122,12 +156,45 @@ export class Practice {
     };
   }
 
+  // Echo: the notes to hear now, from the start of the current four.
+  chunk() {
+    const from = this.index - (this.index % CHUNK);
+    return { from, midis: this.offsets.slice(from, from + CHUNK).map((o) => this.root + o) };
+  }
+
+  _listen() {
+    return { type: 'listen', ...this.chunk() };
+  }
+
+  // Where a note falls against the metronome: on the beat, early or late, and
+  // whether it took the beat after the last note's.
+  _timing(t) {
+    if (!this.beat) return null;
+    const { t0, ms } = this.beat;
+    const n = Math.round((t - t0) / ms);
+    const err = t - (t0 + n * ms);
+    const next = this.lastBeat == null || n === this.lastBeat + 1;
+    this.lastBeat = n;
+    if (Math.abs(err) <= ms * 0.22 && next) return 'on';
+    return err < 0 ? 'early' : 'late';
+  }
+
   noteOn(midi, t = 0) {
     const want = this.want();
     const right = this.index === 0 ? mod12(midi) === want.pc : midi === want.midi;
     if (!right) {
       const octave = this.index > 0 && mod12(midi) === want.pc;
       const events = [{ type: 'miss', midi, index: this.index, want: want.midi, name: want.name, octave }];
+      if (this.mode === 'follow') return events;
+      if (this.mode === 'echo') {
+        this.clean = false;
+        const from = this.chunk().from;
+        if (from === 0) this.anchor = null;
+        this.index = from;
+        this.times = this.times.slice(0, from);
+        events.push({ type: 'again', from }, this._listen());
+        return events;
+      }
       if (this.index > 0) {
         this.reset();
         events.push({ type: 'broken' });
@@ -136,23 +203,40 @@ export class Practice {
     }
     if (this.index === 0) this.anchor = midi;
     this.times.push(t);
+    const timing = this.mode === 'time' ? this._timing(t) : null;
+    if (timing === 'on') this.onBeat++;
     this.index++;
-    const events = [{ type: 'hit', midi, index: this.index - 1 }];
-    if (this.index < this.total) return events;
+    const events = [{ type: 'hit', midi, index: this.index - 1, timing }];
+    if (this.index < this.total) {
+      if (this.mode === 'echo' && this.index % CHUNK === 0) events.push(this._listen());
+      return events;
+    }
+    return [...events, ...this._done()];
+  }
 
-    // A clean rep.
+  // The last note of a rep.
+  _done() {
     const before = EXERCISES.filter((e) => isOpenEx(e, this.stats));
     const ms = this.times.at(-1) - this.times[0];
     const even = steady(this.times);
-    const points = 1 + (even ? 1 : 0);
+    const counted = this.mode !== 'follow' && this.clean;
+    let points = 0;
+    if (counted) {
+      if (this.mode === 'loop') points = even ? 2 : 1;
+      else if (this.mode === 'echo') points = 2;
+      else if (this.mode === 'time') points = this.onBeat === this.total ? 3 : this.onBeat >= this.total * 0.75 ? 2 : 1;
+    }
     const mine = this.mine;
-    mine.reps++;
-    mine.points += points;
-    if (ms > 0 && (mine.best == null || ms < mine.best)) mine.best = ms;
-    events.push({ type: 'rep', steady: even, points, reps: mine.reps, ms });
+    if (counted) {
+      mine.reps++;
+      mine.points += points;
+      if (ms > 0 && (mine.best == null || ms < mine.best)) mine.best = ms;
+    }
+    const events = [{ type: 'rep', counted, steady: even, points, reps: mine.reps, ms, onBeat: this.mode === 'time' ? this.onBeat : null, of: this.total }];
     for (const e of EXERCISES.filter((x) => isOpenEx(x, this.stats) && !before.includes(x))) events.push({ type: 'open', id: e.id });
     this.turn++;
     this.reset();
+    if (this.mode === 'echo') events.push(this._listen());
     return events;
   }
 }

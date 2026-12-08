@@ -14,7 +14,7 @@ import { SPELLS } from './progression.js';
 import { MidiControls, MidiNotes, listensTo } from './midi.js';
 import { Metronome, Recorder, guessBpm, songOf, songText, takeLength } from './tune.js';
 import { Pond } from './pond.js';
-import { EXERCISES, Practice, exerciseById, isOpenEx, totalPoints } from './practice.js';
+import { EXERCISES, MODES, Practice, exerciseById, isOpenEx, totalPoints } from './practice.js';
 import { installButton, keepSaves, registerServiceWorker } from './pwa.js';
 
 const $ = (id) => document.getElementById(id);
@@ -999,6 +999,7 @@ function chrome() {
   }
   document.body.classList.toggle('keys-on', !!region);
   document.body.classList.toggle('drill-on', mode === 'drill' || mode === 'practice');
+  document.body.classList.toggle('practice-on', mode === 'practice');
   $('piano').hidden = !region;
   if (region) labelPiano();
   $('prompt').hidden = mode !== 'drill' && mode !== 'practice';
@@ -1228,13 +1229,17 @@ function showRegionWin(e) {
 }
 
 // ── the practice room ──
-// Runs to repeat until the hands know them (js/practice.js). Clean reps earn
-// points, and enough of them open the next run. Played in C for now, over
-// the pond: a crossing for every rep.
+// Runs to repeat until the hands know them (js/practice.js), each in four
+// modes: follow the lit keys, loop from memory, echo by ear, in time with
+// the beat. Clean reps earn points, and enough of them open the next run.
+// Played in C for now, over the pond: a crossing for every rep.
 let practiceFrom = null; // where to go back to: { mode: 'world', key } or null for the map
 let practiceMisses = 0; // wrong notes on the note asked for now
+let listenTimer = 0;
 const practiceStats = () => (progress.practice ??= {});
 const secs = (ms) => `${(ms / 1000).toFixed(1)} s`;
+// A run starts in Follow until it has been played once through.
+const modeFor = (ex) => progress.practiceMode?.[ex.id] ?? (practiceStats()[ex.id]?.followed ? 'loop' : 'follow');
 
 function showPractice() {
   if (mode !== 'practice') practiceFrom = mode === 'world' ? { mode: 'world', key: place } : null;
@@ -1242,17 +1247,14 @@ function showPractice() {
   const rows = EXERCISES.map((ex) => {
     const st = stats[ex.id] ?? { reps: 0, points: 0, best: null };
     const open = ALL || isOpenEx(ex, stats);
-    const need = ex.needs && !open ? `${stats[ex.needs.id]?.reps ?? 0} of ${ex.needs.reps} clean reps of ${exerciseById(ex.needs.id).title} to open` : '';
-    const tally = open ? `${st.reps} clean reps · ${st.points} points${st.best ? ` · best ${secs(st.best)}` : ''}` : need;
-    return `<button class="lvl" data-ex="${ex.id}" ${open ? '' : 'disabled'}><span class="t">${open ? '' : '🔒 '}${ex.title}</span><span class="c">${ex.about}<br><small>${tally}</small></span></button>`;
+    const tally = open ? `${st.reps} reps · ${st.points} pts${st.best ? ` · best ${secs(st.best)}` : ''}` : `🔒 ${stats[ex.needs.id]?.reps ?? 0}/${ex.needs.reps} reps of ${exerciseById(ex.needs.id).title}`;
+    return `<button class="lvl" data-ex="${ex.id}" ${open ? '' : 'disabled'}><span class="t">${ex.title}</span><span class="c">${ex.about}<br><small>${tally}</small></span></button>`;
   }).join('');
-  const first = EXERCISES.find((ex) => ALL || isOpenEx(ex, stats));
+  const first = [...EXERCISES].reverse().find((ex) => ALL || isOpenEx(ex, stats));
   showCard(
-    `<p class="eyebrow">The practice room · ${totalPoints(stats)} points</p>
-     <h2>Runs to repeat</h2>
-     <p>Play a run until your hands know it. Each clean rep is a point, two if it was steady. A wrong note starts the rep again. Twenty clean reps open the next run.</p>
+    `<p class="eyebrow">Practice · ${totalPoints(stats)} points</p>
      <div class="acts">${rows}</div>
-     <div class="row"><button data-go class="primary">Practise ${first.title} <kbd>Enter</kbd></button><button data-back>Back</button></div>`,
+     <div class="row"><button data-go class="primary">${first.title} <kbd>Enter</kbd></button><button data-back>Back</button></div>`,
     () => beginPractice(first),
   );
   for (const b of $('card-panel').querySelectorAll('[data-ex]')) {
@@ -1263,12 +1265,11 @@ function showPractice() {
   }
   $('card-panel').querySelector('[data-back]').onclick = () => {
     $('card').hidden = true;
-    if (mode !== 'practice') return;
-    leavePractice();
+    if (mode === 'practice') presentPractice();
   };
 }
 
-function beginPractice(ex, from = practiceFrom) {
+function beginPractice(ex, from = practiceFrom, how = modeFor(ex)) {
   practiceFrom = from;
   mode = 'practice';
   region = regionById('C');
@@ -1276,26 +1277,23 @@ function beginPractice(ex, from = practiceFrom) {
   viaDoor = false;
   clearTimeout(winTimer);
   clearTimeout(promptTimer);
-  practice = new Practice(ex, { tonic: region.tonic, names: region.names, stats: practiceStats() });
+  clearTimeout(listenTimer);
+  practice = new Practice(ex, { tonic: region.tonic, names: region.names, stats: practiceStats(), mode: how, base: 60 });
+  (progress.practiceMode ??= {})[ex.id] = how;
   practiceMisses = 0;
   playing = true;
   $('card').hidden = true;
   chrome();
   document.documentElement.style.setProperty('--accent', regionAccent(region));
-  $('lvl-id').textContent = 'The practice room';
+  $('lvl-id').textContent = 'Practice';
   $('lvl-title').textContent = ex.title;
   $('lvl-concept').textContent = '';
   $('par').textContent = '';
   $('palette').innerHTML = '';
   $('ruler').innerHTML = '';
-  $('tips').innerHTML = [
-    'Only clean reps count: a wrong note starts the rep again from its first note.',
-    'Keep it steady: a rep with even timing scores two points.',
-    'Start in any octave; after that, every note is on the real key.',
-    '<kbd>r</kbd> plays the run for you to hear.',
-    '<kbd>Backspace</kbd> starts the rep again. <kbd>o</kbd> picks another run. <kbd>Esc</kbd> leaves.',
-  ].map((t) => `<li>${t}</li>`).join('');
+  $('tips').innerHTML = '';
   synth.drone(region.tonic, false);
+  if (how === 'time') toggleBeat(true);
   if (pond) {
     pond.setup(practice.total, 0);
     pond.start();
@@ -1303,56 +1301,93 @@ function beginPractice(ex, from = practiceFrom) {
   say('');
   saveWhere({ mode: 'practice', id: ex.id, from });
   presentPractice();
+  if (how === 'echo') hearChunk(practice.chunk().midis, 500);
 }
 
-// Play the whole run, from where the rep started (or from middle C's octave).
-function hearPractice() {
-  const p = practice;
-  const base = p.anchor ?? 60 + p.want().pc; // no anchor means the rep has not started
-  synth.scale(p.offsets.map((o) => base + o), { gap: 0.28 });
+function setPracticeMode(how) {
+  if (!practice || practice.mode === how) return;
+  if (practice.mode === 'time') toggleBeat(false);
+  beginPractice(practice.ex, practiceFrom, how);
 }
 
 function leavePractice() {
+  clearTimeout(listenTimer);
+  toggleBeat(false);
   practice = null;
   if (practiceFrom?.mode === 'world') return village.ready.then(() => showWorld(practiceFrom.key ?? undefined));
   return showMap();
 }
 
+// Echo: play four notes, a beat apart, after a breath.
+function hearChunk(midis, delay = 350) {
+  clearTimeout(listenTimer);
+  listenTimer = setTimeout(() => mode === 'practice' && synth.scale(midis, { gap: 0.36 }), delay);
+}
+
+// `r`: Echo hears its four again; the other modes hear the whole run.
+function hearPractice() {
+  const p = practice;
+  if (p.mode === 'echo') return hearChunk(p.chunk().midis, 0);
+  synth.scale(p.offsets.map((o) => p.root + o), { gap: 0.28 });
+}
+
 function presentPractice() {
   const p = practice;
   const w = p.want();
+  const ear = p.mode === 'echo';
   const names = p.degrees.map((d, i) => {
     const n = p.nameOf(d);
     return i === p.index ? `<b>${n}</b>` : i < p.index ? `<span class="done">${n}</span>` : n;
   });
   // Broken runs read in pairs.
   const parts = p.ex.shape === 'broken' ? names.reduce((out, n, i) => (i % 2 ? out.push(`${out.pop()}-${n}`) : out.push(n), out), []) : [names.join('-')];
-  $('prompt-big').textContent = w.name;
-  $('prompt-sub').innerHTML = `${p.index === 0 ? `Start on ${w.name}, any octave` : `${w.up ? '↑' : '↓'} on the keyboard`} · ${parts.join('  ')}`;
+  const tabs = MODES.map((m, i) => `<button class="mode${m.id === p.mode ? ' on' : ''}" data-mode="${m.id}" title="${m.about}"><kbd>${i + 1}</kbd> ${m.title}</button>`).join('');
+  $('prompt-big').textContent = ear ? '♪' : w.name;
+  $('prompt-sub').innerHTML = `<span class="modes">${tabs}</span>${ear ? '' : `<span class="run">${parts.join('  ')}</span>`}`;
+  for (const b of $('prompt-sub').querySelectorAll('[data-mode]')) b.onclick = () => setPracticeMode(b.dataset.mode);
   $('moves').textContent = p.mine.reps;
   $('falls').textContent = p.mine.points;
   $('pips').innerHTML = Array.from({ length: p.total }, (_, i) => `<i class="${i < p.index ? 'on' : i === p.index ? 'now' : ''}"></i>`).join('');
   piano.clearHints();
-  if (practiceMisses >= 2) piano.hint(w.midi == null ? { pcs: [w.pc] } : { midis: [w.midi] });
-  if (pond) pond.ask(w.name);
+  const target = w.midi == null ? { pcs: [w.pc] } : { midis: [w.midi] };
+  if (p.mode === 'follow' || (!ear && practiceMisses >= 2)) piano.hint(target);
+  if (pond) pond.ask(ear ? '♪' : w.name);
+}
+
+function practiceNote(midi) {
+  synth.note(midi, { dur: 0.9 });
+  practice.beat = metro ? { t0: metro.t0 * 1000, ms: metro.beat * 1000 } : null;
+  applyPractice(practice.noteOn(midi, clock()));
 }
 
 function applyPractice(events) {
+  const p = practice;
   for (const e of events) {
     if (e.type === 'hit') {
       piano.flash(e.midi, 'hit');
       practiceMisses = 0;
-      if (pond) pond.go(e.index + 1);
+      if (pond) {
+        // A new rep begun before the last crossing has faded starts on the near bank.
+        if (e.index === 0 && pond.index !== 0) pond.setup(p.total, 0);
+        pond.go(e.index + 1);
+      }
+      if (e.timing && e.timing !== 'on') say(e.timing === 'early' ? 'early' : 'late');
+      else if (e.timing) say('');
     } else if (e.type === 'miss') {
       piano.flash(e.midi, 'miss');
+      // The key that was wanted lights, instead of a sentence.
+      if (e.want != null) setTimeout(() => piano.flash(e.want, 'hit'), 120);
       synth.bump();
       practiceMisses++;
-      const which = e.index === 0 ? `Start on ${e.name}.` : e.octave ? `Right note, wrong octave: the ${e.name} at <b>${keyName(e.want)}</b>.` : `That was ${nameIn(e.midi)}; ${e.name} was next.`;
-      say(`${which}${e.index > 0 ? ' The rep starts again.' : ''}`, 'bad');
-    } else if (e.type === 'broken') {
-      if (pond) pond.go(0, { missed: true });
+      say(e.octave ? 'other octave' : '', 'bad');
+    } else if (e.type === 'broken' || e.type === 'again') {
+      if (pond) pond.go(e.from ?? 0, { missed: true });
+    } else if (e.type === 'listen') {
+      hearChunk(e.midis, events.some((x) => x.type === 'rep') ? 1100 : 450);
     } else if (e.type === 'rep') {
-      say(`Clean rep! <b>+${e.points}</b>${e.steady ? ' (steady)' : ''} · ${secs(e.ms)} · ${e.reps} clean rep${e.reps === 1 ? '' : 's'}`, 'good');
+      if (p.mode === 'follow') (practiceStats()[p.ex.id] ??= { reps: 0, points: 0, best: null }).followed = true;
+      const beat = e.onBeat != null ? ` · ${e.onBeat}/${e.of} on the beat` : '';
+      say(e.counted ? `<b>+${e.points}</b>${e.steady && p.mode === 'loop' ? ' steady' : ''}${beat} · ${secs(e.ms)}` : p.mode === 'follow' ? 'Through! Press <kbd>2</kbd> to try it from memory.' : 'Through, with a slip: no points.', e.counted ? 'good' : '');
       if (pond) {
         pond.go(pond.total, { won: true });
         clearTimeout(winTimer);
@@ -1361,7 +1396,7 @@ function applyPractice(events) {
     } else if (e.type === 'open') {
       const ex = exerciseById(e.id);
       setTimeout(() => synth.win(homeNote(region.tonic)), 300);
-      say(`Twenty clean reps! <b>${ex.title}</b> is open in the practice room: <kbd>o</kbd> to pick it.`, 'good');
+      say(`<b>${ex.title}</b> is open: <kbd>o</kbd>`, 'good');
     }
   }
   if (events.some((e) => e.type === 'rep')) saveProgress();
@@ -1488,10 +1523,7 @@ function noteOn(midi) {
     village.held(allHeld());
     return;
   }
-  if (mode === 'practice') {
-    synth.note(midi, { dur: 0.9 });
-    return applyPractice(practice.noteOn(midi, performance.now()));
-  }
+  if (mode === 'practice') return practiceNote(midi);
   if (mode === 'drill') {
     synth.note(midi, { dur: 0.9 });
     if (promptPending) return; // nothing to answer until the next question has sounded
@@ -1672,6 +1704,10 @@ window.addEventListener('keydown', (e) => {
   if (mode === 'practice') {
     if (key === '?') return showHelp();
     if (key === 'r') return hearPractice();
+    const m = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
+    if (m) return setPracticeMode(MODES[Number(m[1]) - 1].id);
+    if (key === 'm') return toggleBeat();
+    if (key === '[' || key === ']') return setBpm(bpm + (key === ']' ? 5 : -5));
     if (key === 'Escape') return leavePractice();
     if (key === 'o') return showPractice();
     if (key === 'Backspace') {
@@ -1751,7 +1787,7 @@ $('palette').addEventListener('click', (e) => {
 $('btn-listen').onclick = () => playing && (mode === 'practice' ? hearPractice() : mode === 'world' ? village.listen() : mode === 'drill' ? present(drill.promptEvent()) : apply(game.listen()));
 $('btn-rec').onclick = () => playing && mode === 'world' && toggleRecord();
 $('btn-replay').onclick = () => playing && mode === 'world' && toggleReplay();
-$('btn-beat').onclick = () => playing && mode === 'world' && toggleBeat();
+$('btn-beat').onclick = () => playing && (mode === 'world' || mode === 'practice') && toggleBeat();
 $('btn-names').onclick = () => {
   toggleNames();
   worldTips();

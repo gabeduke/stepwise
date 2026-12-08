@@ -238,5 +238,13 @@ body.pond-on #pond { display: block; }
 body.pond-on #stage { visibility: hidden; }
 body.world-on #score, body.world-on #palette, body.world-on #cmd, body.world-on #btn-restart, body.world-on #btn-world { display: none; }
 /* In the village Listen plays the note you stand on, and Notes names the ways on. */
-body:not(.world-on) #btn-names, body:not(.world-on) #btn-rec, body:not(.world-on) #btn-replay, body:not(.world-on) #btn-beat { display: none; }
+body:not(.world-on) #btn-names, body:not(.world-on) #btn-rec, body:not(.world-on) #btn-replay, body:not(.world-on):not(.practice-on) #btn-beat { display: none; }
 #btn-rec.on { color: #ff8a8a; }
+
+/* The practice room's modes, and a Remember panel with nothing to say. */
+#tutor:has(#tips:empty) { display: none; }
+#prompt-sub .modes { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-bottom: 8px; }
+#prompt-sub .mode { font: inherit; font-size: 13px; padding: 3px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25); background: transparent; color: inherit; cursor: pointer; opacity: .7; }
+#prompt-sub .mode.on { background: var(--accent); color: #1d2a24; opacity: 1; border-color: var(--accent); }
+#prompt-sub .mode kbd { font-size: 11px; }
+#prompt-sub .run { display: block; }

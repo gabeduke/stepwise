@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EXERCISES, Practice, degreesOf, exerciseById, isOpenEx, steady, totalPoints } from '../js/practice.js';
+import { CHUNK, EXERCISES, Practice, degreesOf, exerciseById, isOpenEx, steady, totalPoints } from '../js/practice.js';
 
 const C = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
 const names = (ex, start) => degreesOf(ex, start).map((d) => C[((d % 7) + 7) % 7]).join(' ');
@@ -79,4 +79,57 @@ test('a steady rep has no gap far from the rest', () => {
   assert.equal(steady([0, 300, 600, 900, 1200, 1500]), true);
   assert.equal(steady([0, 300, 600, 1500, 1800, 2100]), false);
   assert.equal(steady([0, 300, 600]), false, 'too short to say');
+});
+
+const broken3 = () => exerciseById('thirds-broken');
+
+test('follow waits for the right note and scores nothing', () => {
+  const p = new Practice(broken3(), { mode: 'follow' });
+  p.noteOn(60);
+  assert.deepEqual(p.noteOn(62).map((e) => e.type), ['miss']);
+  assert.equal(p.index, 1, 'a slip does not start again');
+  const rest = p.offsets.slice(1).flatMap((o, i) => p.noteOn(60 + o, (i + 1) * 300));
+  const rep = rest.find((e) => e.type === 'rep');
+  assert.equal(rep.counted, false);
+  assert.equal(rep.points, 0);
+  assert.equal(p.mine.reps, 0);
+});
+
+test('echo plays four notes at a time; a slip plays the same four again', () => {
+  const p = new Practice(broken3(), { mode: 'echo', base: 60 });
+  assert.deepEqual(p.chunk().midis, [60, 64, 62, 65]);
+  const first = p.offsets.slice(0, CHUNK).flatMap((o, i) => p.noteOn(60 + o, i * 300));
+  assert.deepEqual(first.at(-1), { type: 'listen', from: 4, midis: [64, 67, 65, 69] });
+  p.noteOn(64);
+  const slip = p.noteOn(66);
+  assert.deepEqual(slip.map((e) => e.type), ['miss', 'again', 'listen']);
+  assert.equal(p.index, 4, 'back to the start of the four, not the rep');
+  const rest = p.offsets.slice(4).flatMap((o) => p.noteOn(60 + o));
+  const rep = rest.find((e) => e.type === 'rep');
+  assert.equal(rep.counted, false, 'a slip anywhere leaves the rep unclean');
+  assert.equal(rest.at(-1).type, 'listen', 'the next rep is heard at once');
+  const clean = p.offsets.flatMap((o) => p.noteOn(60 + o)).find((e) => e.type === 'rep');
+  assert.equal(clean.points, 2);
+});
+
+test('echo is heard from the base until the player starts somewhere else', () => {
+  const p = new Practice(exerciseById('thirds-stacked'), { mode: 'echo', base: 48, stats: { 'thirds-broken': { reps: 20 } } });
+  assert.deepEqual(p.chunk().midis, [48, 52, 55, 59]);
+  p.noteOn(72);
+  assert.deepEqual(p.chunk().midis, [72, 76, 79, 83]);
+});
+
+test('in time: one note a beat scores up to three', () => {
+  const ms = 500;
+  const play = (p, jitter = () => 0) => p.offsets.flatMap((o, i) => p.noteOn(60 + o, 1000 + i * ms + jitter(i))).find((e) => e.type === 'rep');
+  const p = new Practice(broken3(), { mode: 'time' });
+  p.beat = { t0: 0, ms };
+  assert.equal(play(p).points, 3);
+  // One note in five a quarter beat late: most on the beat.
+  p.beat = { t0: 0, ms };
+  const most = play(p, (i) => (i % 5 === 0 ? 160 : 0));
+  assert.equal(most.points, 2);
+  // Two notes to a beat is not in time, however clean.
+  const rushed = p.offsets.flatMap((o, i) => p.noteOn(60 + o, 20000 + i * 250)).find((e) => e.type === 'rep');
+  assert.equal(rushed.points, 1);
 });
